@@ -8,7 +8,9 @@
 
 - [x] 2.1 Measure mode, route layer and readout
 - [x] 2.2 Set scale dialog and the calibration flow
-- [ ] 2.3 Check measuring and scale setting by hand in the test vault
+- [x] 2.3 Check measuring and scale setting by hand in the test vault
+- [x] 2.4 Measure panel from the toolbar, no measuring without a scale, disabled scale buttons
+- [ ] 2.5 Recheck Measure panel behaviour by hand in the test vault
 
 ## 3. Docs
 

@@ -17,6 +17,8 @@ export interface ScaleRequest {
   /** Turns the entry into a scale, or says what is wrong with it. */
   compute(distance: number, unit: string): ScaleResult;
   onSubmit(scale: MapScale): void;
+  /** The dialog closed, whether or not a scale was set. */
+  onClose?(): void;
 }
 
 export const SCALE_TITLE = "Set map scale";
@@ -78,13 +80,14 @@ export class SetScaleModal extends Modal {
       this.errorEl?.setText(result.error);
       return false;
     }
-    this.close();
     this.request.onSubmit(result.scale);
+    this.close();
     return true;
   }
 
   override onClose(): void {
     this.contentEl.empty();
+    this.request.onClose?.();
   }
 }
 

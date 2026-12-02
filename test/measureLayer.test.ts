@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { circleMarkers, featureLayers, MockMap, map as createMap } from "./mocks/leaflet";
 import { MockElement } from "./mocks/obsidian";
-import { CALIBRATE_HINT, createMeasureLayer, MEASURE_HINT, type MeasureHandlers } from "../src/ui/measureLayer";
+import { CALIBRATE_HINT, createMeasureLayer, LOCKED_HINT, MEASURE_HINT, NO_SCALE_HINT, type MeasureHandlers } from "../src/ui/measureLayer";
 import { pixelToPos, zoomFor } from "../src/core/frame";
 import type { LatLng, MapScale } from "../src/core/schema";
 
 const image = { width: 8192, height: 6144 };
+const SCALE = { unit: "mi", perPixel: 0.05 };
 const at = (x: number, y: number): LatLng => pixelToPos(x, y, zoomFor(image.width, image.height));
 
 interface Container {
@@ -28,11 +29,12 @@ function setup(scale?: MapScale) {
   const parent = new MockElement();
   const calls: string[] = [];
   const calibrated: [LatLng, LatLng][] = [];
-  const state = { scale, allow: true };
+  const state = { scale, allow: true, locked: false };
   const handlers: MeasureHandlers = {
     image: () => image,
     scale: () => state.scale,
-    beginSetScale: () => state.allow,
+    locked: () => state.locked,
+    beginSetScale: () => state.allow && !state.locked,
     onCalibrated: (a, b) => calibrated.push([a, b]),
     onWidthRequested: () => calls.push("width"),
     onClearScale: () => calls.push("clear"),
@@ -56,7 +58,7 @@ beforeEach(() => {
 
 describe("measure layer", () => {
   it("is hidden and ignores clicks until active", () => {
-    const { layer, readout, map } = setup();
+    const { layer, readout, map } = setup(SCALE);
     expect(readout.hasClass("mythical-map-measure-hidden")).toBe(true);
     layer.click(at(0, 0));
     expect(circleMarkers).toHaveLength(0);
@@ -87,14 +89,64 @@ describe("measure layer", () => {
     expect(featureLayers.at(-1)?.latlngs).toHaveLength(3);
   });
 
-  it("measures in pixels and offers a scale when there is none", () => {
+  it("goes straight to setting a scale when there is none", () => {
+    const { layer, text, buttons, readout } = setup();
+    layer.setActive(true);
+    expect(readout.hasClass("mythical-map-measure-hidden")).toBe(false);
+    expect(text()).toContain(CALIBRATE_HINT);
+    expect(buttons().map((b) => b.textContent)).toEqual(["Enter the map's width instead", "Cancel"]);
+  });
+
+  it("does not measure without a scale", () => {
     const { layer, text, buttons } = setup();
     layer.setActive(true);
+    buttons().find((b) => b.textContent === "Cancel")?.click();
+    expect(text()).toContain(NO_SCALE_HINT);
+    expect(buttons().map((b) => b.textContent)).toEqual(["Set scale…"]);
     layer.click(at(0, 0));
     layer.click(at(300, 400));
-    expect(text()).toContain("Last segment 500 px · Total 500 px");
-    expect(text()).toContain("No scale set.");
-    expect(buttons().map((b) => b.textContent)).toEqual(["Set scale…"]);
+    expect(circleMarkers.filter((m) => m.map)).toHaveLength(0);
+    expect(text()).toContain(NO_SCALE_HINT);
+  });
+
+  it("only offers the scale buttons, disabled with a reason, on a locked map", () => {
+    const { layer, text, buttons, state, calibrated } = setup();
+    state.locked = true;
+    layer.setActive(true);
+    expect(text()).toContain(NO_SCALE_HINT);
+    expect(text()).toContain(LOCKED_HINT);
+    const [set] = buttons();
+    expect(set?.attributes.disabled).toBe("");
+    expect(set?.attributes.title).toBe(LOCKED_HINT);
+    set?.click();
+    expect(text()).not.toContain(CALIBRATE_HINT);
+    expect(calibrated).toEqual([]);
+  });
+
+  it("disables Change and Clear scale while locked, and keeps measuring", () => {
+    const { layer, text, buttons, state, calls } = setup(SCALE);
+    layer.setActive(true);
+    layer.click(at(0, 0));
+    layer.click(at(200, 0));
+    state.locked = true;
+    layer.refresh();
+    expect(buttons().map((b) => b.attributes.disabled)).toEqual(["", ""]);
+    buttons()[1]?.click();
+    expect(calls).toEqual([]);
+    layer.click(at(200, 400));
+    expect(text()).toContain("Total 30 mi");
+    state.locked = false;
+    layer.refresh();
+    expect(buttons().map((b) => b.attributes.disabled)).toEqual([undefined, undefined]);
+  });
+
+  it("ends a calibration when the map is locked", () => {
+    const { layer, text, state } = setup();
+    layer.setActive(true);
+    state.locked = true;
+    layer.refresh();
+    expect(text()).not.toContain(CALIBRATE_HINT);
+    expect(text()).toContain(LOCKED_HINT);
   });
 
   it("offers to change or clear an existing scale", () => {
@@ -141,7 +193,7 @@ describe("measure layer", () => {
   });
 
   it("clears the route on leaving the mode", () => {
-    const { layer, text } = setup();
+    const { layer, text } = setup(SCALE);
     layer.setActive(true);
     layer.click(at(0, 0));
     layer.click(at(10, 0));
@@ -152,21 +204,20 @@ describe("measure layer", () => {
   });
 
   it("redraws the readout when the scale changes", () => {
-    const { layer, text, state } = setup();
+    const { layer, text, state } = setup(SCALE);
     layer.setActive(true);
     layer.click(at(0, 0));
     layer.click(at(200, 0));
-    state.scale = { unit: "mi", perPixel: 0.05 };
+    state.scale = { unit: "mi", perPixel: 0.1 };
     layer.refresh();
-    expect(text()).toContain("Total 10 mi");
+    expect(text()).toContain("Total 20 mi");
   });
 });
 
 describe("calibration", () => {
-  it("takes two clicks, then reports the points", () => {
+  it("takes two clicks, then reports the points and drops them once the dialog closes", () => {
     const { layer, text, calibrated } = setup();
     layer.setActive(true);
-    expect(layer.startCalibration()).toBe(true);
     expect(text()).toContain(CALIBRATE_HINT);
     layer.click(at(0, 0));
     expect(calibrated).toEqual([]);
@@ -175,10 +226,13 @@ describe("calibration", () => {
     expect(calibrated).toEqual([[at(0, 0), at(300, 400)]]);
     expect(text()).not.toContain(CALIBRATE_HINT);
     expect(circleMarkers.filter((m) => m.map)).toHaveLength(2);
+    layer.refresh();
+    expect(circleMarkers.filter((m) => m.map)).toHaveLength(0);
+    expect(text()).toContain(NO_SCALE_HINT);
   });
 
   it("is refused when setting the scale is not allowed", () => {
-    const { layer, text, state } = setup();
+    const { layer, text, state } = setup(SCALE);
     layer.setActive(true);
     state.allow = false;
     expect(layer.startCalibration()).toBe(false);
@@ -186,7 +240,7 @@ describe("calibration", () => {
   });
 
   it("can be cancelled with the button or Escape", () => {
-    const { layer, text, buttons, press, calibrated } = setup();
+    const { layer, text, buttons, press, calibrated } = setup(SCALE);
     layer.setActive(true);
     layer.startCalibration();
     layer.click(at(0, 0));
@@ -201,7 +255,7 @@ describe("calibration", () => {
   });
 
   it("offers the map width instead", () => {
-    const { layer, buttons, calls, text } = setup();
+    const { layer, buttons, calls, text } = setup(SCALE);
     layer.setActive(true);
     layer.startCalibration();
     buttons().find((b) => b.textContent === "Enter the map's width instead")?.click();

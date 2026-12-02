@@ -5,10 +5,10 @@ TTRPG maps are used to answer "how far is it from A to B?", such as travel days,
 ## What Changes
 
 - A `.map` file MAY carry an optional `scale`: a unit label and how much of that unit one image pixel covers. A map without it behaves exactly as today.
-- A **Measure** mode in the toolbar: click to lay down points along a route; a readout shows the last segment and the total. The route is never saved and creates no feature.
-- Without a scale the readout is in image pixels, with a prompt to set one.
+- A **Measure** mode in the toolbar, with a panel hanging from it: click to lay down points along a route; the panel shows the last segment and the total. The route is never saved and creates no feature.
+- A map without a scale is not measured: choosing Measure goes straight to setting one.
 - **Set scale**: draw a line between two points of known separation, then enter the real distance and a unit. A second way, typing "the map's width is N units", sets the same value.
-- The scale is a map edit: it goes through the document, is undoable, is saved in the file, and is refused while the view is locked. Measuring works while locked.
+- The scale is a map edit: it goes through the document, is undoable, is saved in the file, and is refused while the view is locked, and its buttons are shown disabled. Measuring (on a map that has a scale) works while locked.
 - Older plugin versions reject a file that has a `scale` (their schema is strict). Files without one are unchanged.
 
 ## Capabilities

@@ -52,13 +52,16 @@ To update, replace the three files and reload Obsidian.
 | Reopen the map panel | The panel icon at the top of the map tab, or run **Show map panel** |
 | Save the opening view | Run **Set current view as default** |
 | Show the whole map | **Fit map to view** in the toolbar |
-| Measure a distance | **Measure** in the toolbar, then click along your route. Set a scale first to read it in miles, km and so on (see below) |
+| Measure a distance | **Measure** in the toolbar, then click along your route (set a scale first; see below) |
 
 ## Measure distances
 
-Choose **Measure** in the toolbar and click along a route. A readout under the map shows the last segment and the total. Backspace removes the last point, Enter or a double-click ends the route, and Escape clears it. Nothing is saved.
+Choose **Measure** in the toolbar. A panel hangs from the toolbar.
 
-Until the map has a scale the readout is in image pixels. To set one, click **Set scale…** in the readout (or run **Set map scale**), click two points a known distance apart, and type the real distance and a unit such as `mi`. If you know the width of the whole map, choose **Enter the map's width instead**. The scale is saved in the map file. Measuring works on a locked map; changing the scale does not.
+1. **Set a scale first.** On a map without one, Measure starts there: click two points a known distance apart, then type the real distance and a unit such as `mi`. If you know the width of the whole map, choose **Enter the map's width instead**. The scale is saved in the map file. **Change scale…** and **Clear scale** are in the same panel (or run **Set map scale**).
+2. **Click along a route.** The panel shows the last segment and the total. Backspace removes the last point, Enter or a double-click ends the route, and Escape clears it. Nothing else is saved.
+
+Measuring works on a locked map; changing the scale does not, and its buttons are greyed out until you unlock.
 
 > A map with a scale can't be opened by plugin versions up to 0.1.2; they report it as invalid and leave the file alone.
 

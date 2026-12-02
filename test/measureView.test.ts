@@ -8,7 +8,11 @@ import type { BaseMapHandle, BaseMapOptions } from "../src/ui/baseMap";
 import type { LatLng } from "../src/core/schema";
 import { pixelToPos, zoomFor } from "../src/core/frame";
 
-const MAP = readFileSync(fileURLToPath(new URL("../test-vault/Maps/all-types.map", import.meta.url)), "utf8");
+// The fixture as a map without a scale, whatever has been saved into it by hand.
+const MAP = JSON.stringify({
+  ...(JSON.parse(readFileSync(fileURLToPath(new URL("../test-vault/Maps/all-types.map", import.meta.url)), "utf8")) as object),
+  scale: undefined,
+});
 // all-types.map is 4096 × 3072.
 const at = (x: number, y: number): LatLng => pixelToPos(x, y, zoomFor(4096, 3072));
 
@@ -60,6 +64,15 @@ describe("Measure mode in the view", () => {
     expect(view.mapStore!.dirty).toBe(false);
   });
 
+  it("tells the layer about the lock and refreshes it when the lock changes", () => {
+    const { view, measure, measureCalls } = open();
+    expect(measure().locked()).toBe(false);
+    measureCalls.length = 0;
+    view.setLocked(true);
+    expect(measure().locked()).toBe(true);
+    expect(measureCalls).toContain("refresh");
+  });
+
   it("gives the layer the image and the current scale", () => {
     const { view, measure } = open();
     expect(measure().image()).toMatchObject({ width: 4096, height: 3072 });
@@ -82,6 +95,14 @@ describe("Set the map scale", () => {
     expect(view.mapStore!.map.scale).toEqual({ unit: "mi", perPixel: 0.05 });
     expect(view.mapStore!.dirty).toBe(true);
     expect(measureCalls).toContain("refresh");
+  });
+
+  it("refreshes the readout when the dialog closes, even without a scale", () => {
+    const { measure, requests, measureCalls } = open();
+    measure().onWidthRequested();
+    measureCalls.length = 0;
+    requests[0]!.onClose?.();
+    expect(measureCalls).toEqual(["refresh"]);
   });
 
   it("sets the scale from the width of the map", () => {

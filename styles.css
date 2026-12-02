@@ -1417,9 +1417,10 @@
 /* Measuring and the map scale (add-distance-scale) */
 .mythical-map-view .mythical-map-measure {
   position: absolute;
-  left: 8px;
-  bottom: 28px;
-  z-index: 800;
+  /* Hangs from the toolbar, under it. */
+  top: 48px;
+  left: 50px;
+  z-index: 1000;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1438,14 +1439,15 @@
   display: none;
 }
 
-.mythical-map-view .mythical-map-measure-note {
-  color: var(--text-muted);
-}
-
 .mythical-map-view .mythical-map-measure-button {
   height: auto;
   padding: 2px 8px;
   font-size: var(--font-ui-small);
+}
+
+.mythical-map-view .mythical-map-measure-button[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .mythical-map-view.mythical-map-mode-measure .leaflet-container {

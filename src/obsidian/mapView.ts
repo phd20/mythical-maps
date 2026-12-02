@@ -403,6 +403,7 @@ export class MapView extends TextFileView {
       compute: (distance, unit) =>
         mode === "points" && a && b ? scaleFromCalibration(a, b, image, distance, unit) : scaleFromWidth(image, distance, unit),
       onSubmit: (scale) => this.setScale(scale),
+      onClose: () => this.baseMap?.measure?.refresh(),
     });
   }
 
@@ -766,6 +767,7 @@ export class MapView extends TextFileView {
     this.locked = locked;
     if (locked) this.store?.lock();
     else this.store?.unlock();
+    this.baseMap?.measure?.refresh();
     this.refreshLockUi();
   }
 
@@ -908,6 +910,7 @@ export class MapView extends TextFileView {
       measure: {
         image: () => (this.viewState.kind === "ok" ? this.viewState.map.image : map.image),
         scale: () => (this.viewState.kind === "ok" ? this.viewState.map.scale : undefined),
+        locked: () => this.locked,
         beginSetScale: () => this.beginSetScale(),
         onCalibrated: (a, b) => this.requestScale("points", a, b),
         onWidthRequested: () => {
