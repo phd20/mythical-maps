@@ -143,6 +143,15 @@ export const imageSchema = z.strictObject(
   { error: requiredError("image") },
 );
 
+/** Real-world scale: one image pixel covers `perPixel` of `unit` (design D1 of `add-distance-scale`). */
+export const scaleSchema = z.strictObject({
+  unit: z.string({ error: requiredError("unit") }).trim().min(1, "unit must not be empty"),
+  perPixel: z
+    .number({ error: requiredError("perPixel") })
+    .positive("perPixel must be greater than 0")
+    .finite("perPixel must be a finite number"),
+});
+
 export const viewportSchema = z.strictObject({
   center: latLngSchema,
   zoom: z.number(),
@@ -153,6 +162,7 @@ const documentShapeSchema = z.strictObject({
   type: z.literal(MAP_TYPE, { error: "not a Mythical map (type must be \"mythical-map\")" }),
   version: z.literal(CURRENT_VERSION, { error: `version must be ${CURRENT_VERSION}` }),
   image: imageSchema,
+  scale: scaleSchema.optional(),
   viewport: viewportSchema.optional(),
   features: z.array(featureSchema, { error: requiredError("features") }),
 });
@@ -169,6 +179,7 @@ export type LabelStyle = z.infer<typeof labelStyleSchema>;
 export type RegionStyle = z.infer<typeof regionStyleSchema>;
 export type PathStyle = z.infer<typeof pathStyleSchema>;
 export type MapImage = z.infer<typeof imageSchema>;
+export type MapScale = z.infer<typeof scaleSchema>;
 export type Viewport = z.infer<typeof viewportSchema>;
 export type MapDocument = z.infer<typeof documentShapeSchema>;
 

@@ -118,6 +118,25 @@ describe("validateMap: valid file loads", () => {
     expect(validateMap({ ...rest, features: [] }).ok).toBe(true);
   });
 
+  it("accepts a scale and rejects a bad one with its path", () => {
+    const ok = validateMap({ ...validDoc(), scale: { unit: "mi", perPixel: 0.05 } });
+    expect(ok.ok).toBe(true);
+    for (const [scale, path] of [
+      [{ unit: "mi", perPixel: 0 }, "scale.perPixel"],
+      [{ unit: "mi", perPixel: -1 }, "scale.perPixel"],
+      [{ unit: "mi", perPixel: "2" }, "scale.perPixel"],
+      [{ unit: "mi", perPixel: Number.POSITIVE_INFINITY }, "scale.perPixel"],
+      [{ unit: "mi" }, "scale.perPixel"],
+      [{ unit: "", perPixel: 1 }, "scale.unit"],
+      [{ unit: "  ", perPixel: 1 }, "scale.unit"],
+      [{ perPixel: 1 }, "scale.unit"],
+    ] as const) {
+      const result = validateMap({ ...validDoc(), scale });
+      expect(result.ok, JSON.stringify(scale)).toBe(false);
+      if (!result.ok) expect(result.issues[0]?.path, JSON.stringify(scale)).toBe(path);
+    }
+  });
+
   it("mapDocumentSchema accepts the valid document too", () => {
     expect(mapDocumentSchema.safeParse(validDoc()).success).toBe(true);
   });

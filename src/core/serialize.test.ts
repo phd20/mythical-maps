@@ -161,6 +161,23 @@ describe("stringifyMap", () => {
     expect(keysOf(out.viewport)).toEqual(["center", "zoom"]);
   });
 
+  it("writes the scale between image and viewport, and nothing without one", () => {
+    const base = {
+      features: [],
+      viewport: { zoom: 2, center: [-96, 128] },
+      image: { height: 3072, width: 4096, path: "Maps/a.png" },
+      version: 1,
+      type: "mythical-map",
+    };
+    const withScale = { ...base, scale: { perPixel: 0.05, unit: "mi" } } as unknown as MapDocument;
+    const out = JSON.parse(stringifyMap(withScale)) as Record<string, unknown>;
+    expect(keysOf(out)).toEqual(["type", "version", "image", "scale", "viewport", "features"]);
+    expect(keysOf(out.scale)).toEqual(["unit", "perPixel"]);
+    const reloaded = validateMap(out);
+    expect(reloaded.ok && stringifyMap(reloaded.map)).toBe(stringifyMap(withScale));
+    expect(stringifyMap(base as unknown as MapDocument)).not.toContain("scale");
+  });
+
   it("writes feature keys in fixed order and omits undefined keys", () => {
     const shuffled = [...FEATURE_KEY_ORDER].reverse();
     const values: Record<string, unknown> = {
