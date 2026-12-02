@@ -1,0 +1,14 @@
+version: 2
+updates:
+  # npm dependencies (runtime and dev). Weekly keeps the batches small enough to review.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  # Action versions used by the workflows in .github/workflows.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
