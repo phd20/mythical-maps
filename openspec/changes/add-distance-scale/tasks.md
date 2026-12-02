@@ -12,4 +12,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 Document scale and measuring (README, reference, older-plugin note)
+- [x] 3.1 Document scale and measuring (README, reference, older-plugin note)

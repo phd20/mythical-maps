@@ -52,6 +52,15 @@ To update, replace the three files and reload Obsidian.
 | Reopen the map panel | The panel icon at the top of the map tab, or run **Show map panel** |
 | Save the opening view | Run **Set current view as default** |
 | Show the whole map | **Fit map to view** in the toolbar |
+| Measure a distance | **Measure** in the toolbar, then click along your route. Set a scale first to read it in miles, km and so on (see below) |
+
+## Measure distances
+
+Choose **Measure** in the toolbar and click along a route. A readout under the map shows the last segment and the total. Backspace removes the last point, Enter or a double-click ends the route, and Escape clears it. Nothing is saved.
+
+Until the map has a scale the readout is in image pixels. To set one, click **Set scale…** in the readout (or run **Set map scale**), click two points a known distance apart, and type the real distance and a unit such as `mi`. If you know the width of the whole map, choose **Enter the map's width instead**. The scale is saved in the map file. Measuring works on a locked map; changing the scale does not.
+
+> A map with a scale can't be opened by plugin versions up to 0.1.2; they report it as invalid and leave the file alone.
 
 ## Link maps together
 
@@ -71,7 +80,7 @@ A pin linked to that note shows a map badge. Hover or right-click the pin and ch
 - Pin links don't appear in Obsidian's backlinks or graph.
 - Large images are held in memory while their map is open: about 270 MB for a 6144 × 8192 image, so several large maps add up. They appear a moment after the pins.
 - Maps can't be embedded in notes (`![[X.map]]` does nothing useful yet).
-- There is no fog of war, measuring tool, grid or image overlay.
+- There is no fog of war, grid or image overlay.
 - The `.map` extension is also used by JavaScript source maps. If your vault contains code, those files open as "not a Mythical map" and are left untouched.
 
 ## Learn more
