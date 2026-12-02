@@ -35,6 +35,7 @@ import { createFeatureRenderer, type FeatureInteractions, type IconProvider, typ
 import { installPopoutShim, type ShimLeaflet } from "./popoutShim";
 import { SizeGate } from "./sizeGate";
 import { attachSmoothWheelZoom } from "./smoothWheelZoom";
+import { createMeasureLayer, type MeasureHandle, type MeasureHandlers } from "./measureLayer";
 import { createVisibilityRenderer } from "./visibility";
 import { clampZoom, maxZoomFor, viewportFrom, ZOOM_DELTA, ZOOM_SNAP, zoomLimits, type ZoomLimits } from "./zoomLimits";
 
@@ -62,6 +63,8 @@ export interface BaseMapOptions {
   pointer?: MapPointerHandlers;
   /** Save hooks for drawing and editing geometry (bead 5.3, see `geometryEditor.ts`). Without them nothing is drawable or draggable. */
   geometry?: GeometryHandlers;
+  /** Measuring and the scale readout (`measureLayer.ts`). Without it there is no measuring. */
+  measure?: MeasureHandlers;
 }
 
 /** Fallback icon provider: knows no icons, so pins draw the dot glyph. */
@@ -75,6 +78,8 @@ export interface BaseMapHandle {
   readonly limits: ZoomLimits | null;
   /** The live centre and zoom, rounded for saving; null until the first view is set. */
   currentViewport(): Viewport | null;
+  /** The measure layer, when the options asked for one. */
+  readonly measure: MeasureHandle | null;
   /** Set the toolbar mode and lock state that decide what can be drawn, dragged and reshaped (bead 5.3). */
   setEditState(state: EditState): void;
   /** Draw the model's features, reusing layers by id (see `featureRenderer.ts`). No-op after destroy. */
@@ -141,6 +146,8 @@ export const mountBaseMap: MountBaseMap = (parent, options) => {
     map.on("contextmenu", onMapContextMenu);
   }
 
+  const measure = options.measure ? createMeasureLayer(map, parent, options.measure) : null;
+
   let limits: ZoomLimits | null = null;
   const visibility = createVisibilityRenderer(renderer, () => ({ zoom: map.getZoom(), limits }));
   // Geometry editing (bead 5.3): re-applied after every render, since layers come and go.
@@ -190,6 +197,7 @@ export const mountBaseMap: MountBaseMap = (parent, options) => {
     map,
     bounds,
     container,
+    measure,
     get limits() {
       return limits;
     },
@@ -224,6 +232,7 @@ export const mountBaseMap: MountBaseMap = (parent, options) => {
       map.off("zoomend", onZoom);
       map.off("click", onMapClick);
       map.off("contextmenu", onMapContextMenu);
+      measure?.destroy();
       geometry?.destroy();
       renderer.destroy();
       wheelZoom.destroy();

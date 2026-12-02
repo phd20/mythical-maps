@@ -85,7 +85,7 @@ import { descendantCount, featureCenter } from "../core/features";
 import { LOCKED_ERROR, MapStore, type ApplyResult, type Op } from "../core/document";
 import { parseMap, type ParseResult } from "../core/parse";
 import { linkPatch } from "../core/properties";
-import { FEATURE_TYPES, type Feature, type FeatureType, type LatLng, type MapDocument, type Viewport } from "../core/schema";
+import { FEATURE_TYPES, type Feature, type FeatureType, type LatLng, type MapDocument, type MapScale, type Viewport } from "../core/schema";
 import { stringifyMap } from "../core/serialize";
 import { mountBaseMap, type BaseMapHandle, type MountBaseMap } from "../ui/baseMap";
 import type { ImageSource } from "../ui/imageLayer";
@@ -98,6 +98,8 @@ import { confirmDelete } from "./deleteConfirmModal";
 import { ImageSuggestModal, vaultImageFiles } from "./imageSuggestModal";
 import { createLinkInteractions, linkOf, linkResolves } from "./linkActions";
 import type { NoteMapsLookup } from "./noteMaps";
+import { openScaleDialog, type ScaleMode, type ScaleRequest } from "./scaleModal";
+import { scaleFromCalibration, scaleFromWidth } from "../core/measure";
 import { readImageSizeFromVault, type ImageSize } from "./newMapCommand";
 
 export const SET_DEFAULT_VIEW_COMMAND_ID = "set-current-view-as-default";
@@ -105,6 +107,7 @@ export const SET_DEFAULT_VIEW_COMMAND_NAME = "Set current view as default";
 export const CHOOSE_IMAGE_TEXT = "Choose image…";
 export const UNDO_COMMAND_ID = "undo-map-edit";
 export const REDO_COMMAND_ID = "redo-map-edit";
+export const SET_SCALE_COMMAND_ID = "set-map-scale";
 export const TOGGLE_LOCK_COMMAND_ID = "toggle-map-lock";
 export const LOCKED_NOTICE ="This map is locked. Unlock it to edit.";
 export const LOCK_TITLE = "Lock map";
@@ -202,6 +205,8 @@ export class MapView extends TextFileView {
   readImageSize = (file: TFile): Promise<ImageSize> => readImageSizeFromVault(this.app, file);
   /** Asks before a folder with descendants is deleted (bead 5.6). Replaceable for tests. */
   confirmFolderDelete = (name: string, count: number): Promise<boolean> => confirmDelete(this.app, name, count);
+  /** Asks for the real distance when setting the scale. Replaceable for tests. */
+  askScale = (request: ScaleRequest): void => openScaleDialog(this.app, request);
   /** Context-menu events already handled by a feature menu, so the map menu skips them. */
   private featureMenuEvents = new WeakSet<object>();
   /** Shows a message to the user. Replaceable for tests. */
@@ -363,6 +368,42 @@ export class MapView extends TextFileView {
   private pushEditState(): void {
     // Optional call: some test doubles of the base map handle predate `setEditState`.
     this.baseMap?.setEditState?.({ mode: this.mode, locked: this.locked });
+    this.baseMap?.measure?.setActive(this.mode === "measure");
+  }
+
+  /** Start picking two points for the map scale (the command and the readout). False when refused, e.g. locked. */
+  beginSetScale(): boolean {
+    if (this.viewState.kind !== "ok" || !this.store) return false;
+    if (this.store.isLocked) {
+      this.notify(LOCKED_NOTICE);
+      return false;
+    }
+    return true;
+  }
+
+  /** Switch to Measure mode and start picking the two points for a scale. */
+  startSetScale(): void {
+    if (!this.beginSetScale()) return;
+    this.setEditMode("measure");
+    this.baseMap?.measure?.startCalibration();
+  }
+
+  private setScale(scale: MapScale | undefined): void {
+    this.edit({ type: "setScale", scale });
+    this.baseMap?.measure?.refresh();
+  }
+
+  /** Ask for the real distance, then set the scale from `mode` (two points, or the whole width). */
+  private requestScale(mode: ScaleMode, a?: LatLng, b?: LatLng): void {
+    if (this.viewState.kind !== "ok" || !this.store) return;
+    const image = this.viewState.map.image;
+    this.askScale({
+      mode,
+      unit: this.viewState.map.scale?.unit ?? "mi",
+      compute: (distance, unit) =>
+        mode === "points" && a && b ? scaleFromCalibration(a, b, image, distance, unit) : scaleFromWidth(image, distance, unit),
+      onSubmit: (scale) => this.setScale(scale),
+    });
   }
 
   /** Create a region or path from drawn vertices in the selected folder and select it; too few vertices create nothing (bead 5.3). */
@@ -387,6 +428,10 @@ export class MapView extends TextFileView {
   }
 
   private handleMapClick(pos: LatLng, event: MouseEvent): void {
+    if (this.mode === "measure") {
+      this.baseMap?.measure?.click(pos);
+      return;
+    }
     const kind = creationKindFor(this.mode, event.shiftKey);
     if (kind) this.createFeatureAt(kind, pos);
   }
@@ -789,6 +834,7 @@ export class MapView extends TextFileView {
       return;
     }
     baseMap.render(map, this.renderView());
+    baseMap.measure?.refresh();
     if (this.statusEl) this.fillStatus(this.statusEl, map);
     this.emitChange();
   }
@@ -859,6 +905,18 @@ export class MapView extends TextFileView {
           return this.noteMaps && path ? this.noteMaps.forPin(feature, path) : [];
         },
       }),
+      measure: {
+        image: () => (this.viewState.kind === "ok" ? this.viewState.map.image : map.image),
+        scale: () => (this.viewState.kind === "ok" ? this.viewState.map.scale : undefined),
+        beginSetScale: () => this.beginSetScale(),
+        onCalibrated: (a, b) => this.requestScale("points", a, b),
+        onWidthRequested: () => {
+          if (this.beginSetScale()) this.requestScale("width");
+        },
+        onClearScale: () => {
+          if (this.beginSetScale()) this.setScale(undefined);
+        },
+      },
       pointer: {
         onClick: (pos, event) => this.handleMapClick(pos, event),
         onContextMenu: (pos, event) => this.handleMapContextMenu(pos, event),

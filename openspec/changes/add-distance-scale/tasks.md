@@ -6,8 +6,8 @@
 
 ## 2. Measuring in the view
 
-- [ ] 2.1 Measure mode, route layer and readout
-- [ ] 2.2 Set scale dialog and the calibration flow
+- [x] 2.1 Measure mode, route layer and readout
+- [x] 2.2 Set scale dialog and the calibration flow
 - [ ] 2.3 Check measuring and scale setting by hand in the test vault
 
 ## 3. Docs

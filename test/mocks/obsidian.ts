@@ -336,6 +336,12 @@ export class MockElement {
     for (const c of cls) this.classes.add(c);
   }
   remove(): void {}
+  /** Form-control surface used by the scale dialog. */
+  value = "";
+  focus(): void {}
+  setText(text: string): void {
+    this.text = text;
+  }
   hasClass(cls: string): boolean {
     return this.classes.has(cls);
   }

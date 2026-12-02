@@ -281,6 +281,7 @@ describe("base map lifecycle", () => {
       interactions: expect.any(Object),
       pointer: expect.any(Object),
       geometry: expect.any(Object),
+      measure: expect.any(Object),
       viewport: { center: [-96, 128], zoom: 2 },
     });
     expect(view.mapHandle).not.toBeNull();
@@ -384,6 +385,7 @@ describe("opening viewport", () => {
       interactions: expect.any(Object),
       pointer: expect.any(Object),
       geometry: expect.any(Object),
+      measure: expect.any(Object),
     });
   });
 });
