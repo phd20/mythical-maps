@@ -2,7 +2,7 @@
 
 - [x] 1.1 Add the optional `scale` field to the schema and serialization
 - [x] 1.2 Pure measurement module (route length, calibration, formatting)
-- [ ] 1.3 Set or clear the scale as an undoable document edit
+- [x] 1.3 Set or clear the scale as an undoable document edit
 
 ## 2. Measuring in the view
 
