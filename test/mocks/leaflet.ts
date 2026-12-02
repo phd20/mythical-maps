@@ -76,6 +76,23 @@ export class MockMap {
     for (const fn of [...(this.listeners[type] ?? [])]) fn(e);
     return this;
   }
+  // Measure layer: panes, the container and double-click zoom.
+  panes: Record<string, { style: Record<string, string> }> = {};
+  createPane(name: string): { style: Record<string, string> } {
+    return (this.panes[name] = { style: {} });
+  }
+  getContainer(): unknown {
+    return this.container;
+  }
+  doubleClickZoom = {
+    enabled: true,
+    enable: (): void => {
+      this.doubleClickZoom.enabled = true;
+    },
+    disable: (): void => {
+      this.doubleClickZoom.enabled = false;
+    },
+  };
   // Geoman (bead 5.3): records draw-mode calls.
   drawing: { shape: string; options: Record<string, unknown> } | null = null;
   pm = {
@@ -196,7 +213,7 @@ export class MockFeatureLayer {
   tooltip: MockTooltip | null = null;
   calls: MapCall[] = [];
   constructor(
-    public kind: "marker" | "polygon" | "polyline",
+    public kind: "marker" | "polygon" | "polyline" | "circle",
     public latlngs: unknown,
     public options: Record<string, unknown>,
   ) {}
@@ -313,6 +330,15 @@ export function polygon(latlngs: unknown, options: Record<string, unknown> = {})
 export function polyline(latlngs: unknown, options: Record<string, unknown> = {}): MockFeatureLayer {
   const l = new MockFeatureLayer("polyline", latlngs, options);
   featureLayers.push(l);
+  return l;
+}
+
+/** Measure-layer points; kept out of `featureLayers`, which the feature tests inspect. */
+export const circleMarkers: MockFeatureLayer[] = [];
+
+export function circleMarker(latlng: unknown, options: Record<string, unknown> = {}): MockFeatureLayer {
+  const l = new MockFeatureLayer("circle", latlng, options);
+  circleMarkers.push(l);
   return l;
 }
 

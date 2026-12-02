@@ -23,8 +23,9 @@ import {
 
 const INDENT = "  ";
 
-export const DOCUMENT_KEY_ORDER = ["type", "version", "image", "viewport", "features"] as const;
+export const DOCUMENT_KEY_ORDER = ["type", "version", "image", "scale", "viewport", "features"] as const;
 export const IMAGE_KEY_ORDER = ["path", "width", "height"] as const;
+export const SCALE_KEY_ORDER = ["unit", "perPixel"] as const;
 export const VIEWPORT_KEY_ORDER = ["center", "zoom"] as const;
 export const FEATURE_KEY_ORDER = [
   "id",
@@ -105,6 +106,7 @@ function canonicalDocument(map: MapDocument): Json {
   const doc = map as unknown as Record<string, unknown>;
   return canonicalObject(doc, DOCUMENT_KEY_ORDER, {
     image: (v) => (isRecord(v) ? canonicalObject(v, IMAGE_KEY_ORDER) : canonicalUnknown(v)),
+    scale: (v) => (isRecord(v) ? canonicalObject(v, SCALE_KEY_ORDER) : canonicalUnknown(v)),
     viewport: (v) => (isRecord(v) ? canonicalObject(v, VIEWPORT_KEY_ORDER) : canonicalUnknown(v)),
     features: (v) =>
       Array.isArray(v) ? sortFeatures(v as Feature[]).map((f) => (isRecord(f) ? canonicalFeature(f) : canonicalUnknown(f))) : canonicalUnknown(v),

@@ -1413,3 +1413,49 @@
 .mythical-map-view .mythical-map-image-levels > canvas.mythical-map-image-shown {
   display: block;
 }
+
+/* Measuring and the map scale (add-distance-scale) */
+.mythical-map-view .mythical-map-measure {
+  position: absolute;
+  /* Hangs from the toolbar, under it. */
+  top: 48px;
+  left: 50px;
+  z-index: 1000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  max-width: calc(100% - 16px);
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  box-shadow: var(--shadow-s);
+}
+
+.mythical-map-view .mythical-map-measure.mythical-map-measure-hidden {
+  display: none;
+}
+
+.mythical-map-view .mythical-map-measure-button {
+  height: auto;
+  padding: 2px 8px;
+  font-size: var(--font-ui-small);
+}
+
+.mythical-map-view .mythical-map-measure-button[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mythical-map-view.mythical-map-mode-measure .leaflet-container {
+  cursor: crosshair;
+}
+
+/* In Measure mode clicks reach the map, even over a pin or shape, so a route can run from pin to pin. */
+.mythical-map-view.mythical-map-mode-measure .leaflet-marker-pane *,
+.mythical-map-view.mythical-map-mode-measure .leaflet-overlay-pane * {
+  pointer-events: none !important;
+}

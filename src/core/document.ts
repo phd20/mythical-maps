@@ -10,7 +10,7 @@
  */
 import { deleteSubtree, insert, move, update } from "./features";
 import type { FeaturePatch, NewFeature, OpResult, Placement } from "./features";
-import type { MapDocument, MapImage, Viewport } from "./schema";
+import type { MapDocument, MapImage, MapScale, Viewport } from "./schema";
 
 export type Op =
   | { type: "insert"; feature: NewFeature; placement?: Placement }
@@ -19,6 +19,7 @@ export type Op =
   | { type: "delete"; id: string }
   | { type: "setViewport"; viewport: Viewport | undefined }
   | { type: "setImage"; image: MapImage }
+  | { type: "setScale"; scale: MapScale | undefined }
   | { type: "replace"; map: MapDocument };
 
 export type ApplyResult = OpResult & { id?: string };
@@ -53,6 +54,12 @@ function run(map: MapDocument, op: Exclude<Op, { type: "replace" }>): ApplyResul
       const next: MapDocument = { ...map };
       if (op.viewport === undefined) delete next.viewport;
       else next.viewport = op.viewport;
+      return { ok: true, map: next };
+    }
+    case "setScale": {
+      const next: MapDocument = { ...map };
+      if (op.scale === undefined) delete next.scale;
+      else next.scale = op.scale;
       return { ok: true, map: next };
     }
     case "setImage":

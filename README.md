@@ -3,7 +3,7 @@
 Interactive tabletop RPG maps inside [Obsidian](https://obsidian.md). Drop pins, labels, regions and paths on a map image, link pins to your notes, and open city maps from a world map.
 
 > [!WARNING]
-> **Beta software (version 0.1.2).** Expect bugs and rough edges, and expect things to change, possibly including the `.map` file format. **Back up your vault before using it**, or try it in a test vault first. It is provided as is, without warranty. Please [report problems](https://github.com/PhD20/mythical-maps/issues).
+> **Beta software (version 0.1.3).** Expect bugs and rough edges, and expect things to change, possibly including the `.map` file format. **Back up your vault before using it**, or try it in a test vault first. It is provided as is, without warranty. Please [report problems](https://github.com/PhD20/mythical-maps/issues).
 
 ## Why
 
@@ -52,6 +52,18 @@ To update, replace the three files and reload Obsidian.
 | Reopen the map panel | The panel icon at the top of the map tab, or run **Show map panel** |
 | Save the opening view | Run **Set current view as default** |
 | Show the whole map | **Fit map to view** in the toolbar |
+| Measure a distance | **Measure** in the toolbar, then click along your route (set a scale first; see below) |
+
+## Measure distances
+
+Choose **Measure** in the toolbar. A panel hangs from the toolbar.
+
+1. **Set a scale first.** On a map without one, Measure starts there: click two points a known distance apart, then type the real distance and a unit such as `mi`. If you know the width of the whole map, choose **Enter the map's width instead**. The scale is saved in the map file. **Change scale…** and **Clear scale** are in the same panel (or run **Set map scale**).
+2. **Click along a route.** The panel shows the last segment and the total. Backspace removes the last point, Enter or a double-click ends the route, and Escape clears it. Nothing else is saved.
+
+Measuring works on a locked map; changing the scale does not, and its buttons are greyed out until you unlock.
+
+> A map with a scale can't be opened by plugin versions up to 0.1.2; they report it as invalid and leave the file alone.
 
 ## Link maps together
 
@@ -71,7 +83,7 @@ A pin linked to that note shows a map badge. Hover or right-click the pin and ch
 - Pin links don't appear in Obsidian's backlinks or graph.
 - Large images are held in memory while their map is open: about 270 MB for a 6144 × 8192 image, so several large maps add up. They appear a moment after the pins.
 - Maps can't be embedded in notes (`![[X.map]]` does nothing useful yet).
-- There is no fog of war, measuring tool, grid or image overlay.
+- There is no fog of war, grid or image overlay.
 - The `.map` extension is also used by JavaScript source maps. If your vault contains code, those files open as "not a Mythical map" and are left untouched.
 
 ## Learn more

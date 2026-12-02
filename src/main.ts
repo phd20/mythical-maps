@@ -7,6 +7,7 @@ import {
   REDO_COMMAND_ID,
   SET_DEFAULT_VIEW_COMMAND_ID,
   SET_DEFAULT_VIEW_COMMAND_NAME,
+  SET_SCALE_COMMAND_ID,
   TOGGLE_LOCK_COMMAND_ID,
   UNDO_COMMAND_ID,
 } from "./obsidian/mapView";
@@ -97,6 +98,16 @@ export default class MythicalMapsPlugin extends Plugin {
         const view = activeMapView();
         if (!view?.canRedo) return false;
         if (!checking) view.redo();
+        return true;
+      },
+    });
+    this.addCommand({
+      id: SET_SCALE_COMMAND_ID,
+      name: "Set map scale",
+      checkCallback: (checking) => {
+        const view = activeMapView();
+        if (!view) return false;
+        if (!checking) view.startSetScale();
         return true;
       },
     });

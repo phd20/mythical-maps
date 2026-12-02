@@ -50,6 +50,8 @@ describe("MapStore lock", () => {
       { type: "delete", id: "lonely00" },
       { type: "setViewport", viewport: { center: [0, 0], zoom: 1 } },
       { type: "setImage", image: { path: "x.png", width: 1, height: 1 } },
+      { type: "setScale", scale: { unit: "mi", perPixel: 0.05 } },
+      { type: "setScale", scale: undefined },
     ];
     for (const op of ops) {
       expect(store.apply(op)).toEqual({ ok: false, error: LOCKED_ERROR });
@@ -95,6 +97,35 @@ describe("MapStore apply", () => {
     expect("viewport" in store.map).toBe(false);
     store.apply({ type: "setImage", image: { path: "b.png", width: 2, height: 3 } });
     expect(store.map.image).toEqual({ path: "b.png", width: 2, height: 3 });
+  });
+});
+
+describe("MapStore scale", () => {
+  it("sets and clears the scale as undoable edits", () => {
+    const store = new MapStore(fixture());
+    expect("scale" in store.map).toBe(false);
+    expect(store.apply({ type: "setScale", scale: { unit: "mi", perPixel: 0.05 } }).ok).toBe(true);
+    expect(store.map.scale).toEqual({ unit: "mi", perPixel: 0.05 });
+    expect(store.dirty).toBe(true);
+    store.apply({ type: "setScale", scale: { unit: "km", perPixel: 0.1 } });
+    store.apply({ type: "setScale", scale: undefined });
+    expect("scale" in store.map).toBe(false);
+    expect(store.undo()).toBe(true);
+    expect(store.map.scale).toEqual({ unit: "km", perPixel: 0.1 });
+    expect(store.undo()).toBe(true);
+    expect(store.map.scale).toEqual({ unit: "mi", perPixel: 0.05 });
+    expect(store.undo()).toBe(true);
+    expect(store.map).toEqual(fixture());
+    expect(store.redo()).toBe(true);
+    expect(store.map.scale).toEqual({ unit: "mi", perPixel: 0.05 });
+  });
+
+  it("does not change the other fields", () => {
+    const store = new MapStore(fixture());
+    const before = store.map;
+    store.apply({ type: "setScale", scale: { unit: "ft", perPixel: 2 } });
+    expect({ ...store.map, scale: undefined }).toEqual({ ...before, scale: undefined });
+    expect(store.map.features).toBe(before.features);
   });
 });
 

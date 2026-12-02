@@ -1,6 +1,6 @@
 /**
  * Map toolbar (design D10, spec map-editing "Create features"): the editing
- * modes Select, Pin, Label, Region and Path, plus Fit.
+ * modes Select, Pin, Label, Region and Path, the Measure mode, plus Fit.
  *
  * Built in the parent's own document (pop-out windows) with Obsidian's DOM
  * helpers; icons come through the injected `IconProvider`. The toolbar only
@@ -8,7 +8,7 @@
  */
 import type { IconProvider } from "./featureRenderer";
 
-export const EDIT_MODES = ["select", "pin", "label", "region", "path"] as const;
+export const EDIT_MODES = ["select", "pin", "label", "region", "path", "measure"] as const;
 export type EditMode = (typeof EDIT_MODES)[number];
 
 export const MODE_BUTTONS: Record<EditMode, { icon: string; title: string }> = {
@@ -17,6 +17,7 @@ export const MODE_BUTTONS: Record<EditMode, { icon: string; title: string }> = {
   label: { icon: "type", title: "Label" },
   region: { icon: "pentagon", title: "Region" },
   path: { icon: "route", title: "Path" },
+  measure: { icon: "ruler", title: "Measure" },
 };
 export const FIT_BUTTON = { icon: "maximize", title: "Fit map to view" };
 
