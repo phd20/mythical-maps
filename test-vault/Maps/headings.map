@@ -1,0 +1,12 @@
+{
+  "type": "mythical-map",
+  "version": 1,
+  "image": { "path": "Maps/fixture-4k.png", "width": 4096, "height": 3072 },
+  "viewport": { "center": [-96, 128], "zoom": 2 },
+  "features": [
+    { "id": "pdocks01", "type": "pin", "name": "Docks (resolves)", "rank": "a0", "pos": [-48, 64], "link": "Harbour Town#Docks" },
+    { "id": "pmtav001", "type": "pin", "name": "Market taverns (resolves)", "rank": "a1", "pos": [-96, 128], "link": "Harbour Town#Market#Taverns" },
+    { "id": "psewer01", "type": "pin", "name": "Sewers (missing heading)", "rank": "a2", "pos": [-144, 192], "link": "Harbour Town#Sewers" },
+    { "id": "pnewpin1", "type": "pin", "name": "New pin", "rank": "a3", "pos": [-144, 64] }
+  ]
+}

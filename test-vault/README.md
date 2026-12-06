@@ -25,11 +25,28 @@ To reload after each rebuild without restarting Obsidian, install the Hot-Reload
 | `Maps/not-mythical.map` | Valid JSON without `"type": "mythical-map"`: "not a Mythical map" |
 | `Maps/future-version.map` | `version` 99: "upgrade the plugin" |
 | `Maps/broken-links.map` | Pins linking to notes that do not exist (plus one that resolves) |
+| `Maps/headings.map` | Pins linking to headings of `Places/Harbour Town.md`: two that resolve, one missing, one unlinked |
 | `Maps/missing-image.map` | `image.path` points to a file that does not exist |
 | `Places/Westmarch.md` | Has a `maps:` list linking two maps (drill-down) |
 | `Places/Rusty Flagon.md` | Plain linked note |
+| `Places/Harbour Town.md` | Nested and repeated headings, a heading with a colon and a block id |
 | `Places/The Keep.md` | Has `faction-color: "#AA2233"` for style-override testing |
 
 Coordinates use the LegendKeeper frame (design D3): `z = max(0, ceil(log2(max(w, h) / 256)))` and `pos = [-y / 2^z, x / 2^z]`. For 4096×3072, z = 4; for 8192×6144, z = 5. Both images span `[[-192, 0], [0, 256]]`.
 
 The images have a thin grid line every 256 px, a thicker dark line every 1024 px and a magenta border, over a colour gradient, so pan, zoom and alignment are easy to check.
+
+## Heading links check
+
+Use `Maps/headings.map`. Undo note and map edits afterwards (`git checkout` the two files).
+
+1. The Sewers pin has an orange warning badge; the other linked pins have none.
+2. Hover and click **Docks**: the preview and the opened note are at the Docks section. **Market taverns** goes to The Copper Scale, not The Drowned Rat.
+3. Hover and click **Sewers**: the note itself opens. Its popup offers **Relink…**, and the picker lists Harbour Town's headings.
+4. Select **New pin**, choose **Choose…**, type `harbour#` and pick **Keep: the old tower**. The pin takes that name, and clicking it (view mode or locked) goes to that section.
+5. In the picker, pick the Taverns under Market: the stored link is `Harbour Town#Market#Taverns`.
+6. In the note, rename **Docks** to **Quays**: the Docks pin gains the badge. Rename it back: the badge goes and the map file is not written.
+7. Rename the note in Obsidian: heading links keep their `#…` part.
+8. Run **Find broken pins**: Sewers is listed as "Heading not found".
+9. Type `Harbour Town#^tower1` in a pin's Link box: no badge. Change it to `#^nope`: badge.
+
