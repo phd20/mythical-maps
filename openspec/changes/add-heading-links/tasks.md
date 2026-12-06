@@ -1,7 +1,7 @@
 ## 1. Core logic
 
 - [x] 1.1 Link status: ok, missing note or missing section, with an injected subpath checker
-- [ ] 1.2 Picker query parsing, heading choices and heading linktext
+- [x] 1.2 Picker query parsing, heading choices and heading linktext
 - [ ] 1.3 Name unnamed pins from the chosen heading
 
 ## 2. In Obsidian

@@ -17,7 +17,7 @@
 
 ## Decisions
 
-**D1. The stored form is Obsidian's own.** The picker writes `<shortest linktext>#<stripHeadingForLink(heading)>`. When another heading in the note has the same text, it writes the parent path (`Note#Parent#Child`) so the choice is unambiguous; headings that are identical along the whole path resolve to the first, as in Obsidian. No format or version change.
+**D1. The stored form is Obsidian's own.** The picker writes `<shortest linktext>#<stripHeadingForLink(heading)>`. When another heading in the note has the same text, it writes the parent path (`Note#Parent#Child`) so the choice is unambiguous; headings that are identical along the whole path resolve to the first, as in Obsidian, and so does a repeated heading with no parent of its own. No format or version change.
 
 **D2. Link status is separate from link resolution.** A new pure `linkStatus(link, mapPath, resolver, subpaths)` returns `ok`, `missing-note` or `missing-section`. `subpaths.has(notePath, subpath)` is injected and backed by `getFileCache` plus `resolveSubpath`; it returns `null` when the note has no cache yet, which counts as `ok` so pins do not flash warnings at startup. `resolveLink`, `rewriteForRename` and the vault map index keep their meaning (path only): folding the heading into them would make the rename listener treat a stale heading as a broken note. A hand-typed `#^block` that is missing gets the same state.
 
