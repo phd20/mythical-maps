@@ -13,6 +13,9 @@
  *   "Note not found" notice, and hovering shows no preview. The link itself is
  *   left untouched. Bead 6.6: hovering or right-clicking a broken pin offers
  *   "Relink…" (`ctx.relink`), and the renderer draws the broken badge.
+ * - A missing heading or block (the note resolves, its `#subpath` does not)
+ *   degrades to the note: hover previews and click opens it without the
+ *   subpath, and "Relink…" is offered. The link is left untouched.
  * - Features without a link do nothing in view mode.
  *
  * Drill-down (bead 6.3, spec note-links "Drill-down into a note's maps"): when
@@ -21,8 +24,8 @@
  * "Open map: <name>" action per resolving map. Choosing one opens that `.map`
  * file (`Keymap.isModEvent` decides a new tab or split).
  */
-import { Keymap, Menu, type App, type HoverParent, type Plugin } from "obsidian";
-import { splitLinktext } from "../core/links";
+import { Keymap, Menu, resolveSubpath, type App, type HoverParent, type Plugin } from "obsidian";
+import { linkStatus, splitLinktext, type LinkStatus, type SubpathResolver } from "../core/links";
 import type { Feature } from "../core/schema";
 import type { FeatureInteractions } from "../ui/featureRenderer";
 import { placePopup } from "../ui/popupPosition";
@@ -82,6 +85,26 @@ export function linkResolves(app: App, link: string, sourcePath: string): boolea
   return app.metadataCache.getFirstLinkpathDest(path, sourcePath) !== null;
 }
 
+/** `SubpathResolver` over Obsidian's metadata cache; unknown until a markdown note is indexed. */
+export function obsidianSubpathResolver(app: App): SubpathResolver {
+  return {
+    has(notePath, subpath) {
+      const file = app.vault.getFileByPath(notePath);
+      if (!file || file.extension !== "md") return null;
+      const cache = app.metadataCache.getFileCache(file);
+      return cache ? resolveSubpath(cache, subpath) !== null : null;
+    },
+  };
+}
+
+/** What is wrong with `link` as seen from `sourcePath`, if anything. */
+export function linkStatusOf(app: App, link: string, sourcePath: string): LinkStatus {
+  const resolver = {
+    resolve: (linkpath: string, from: string) => app.metadataCache.getFirstLinkpathDest(linkpath, from)?.path ?? null,
+  };
+  return linkStatus(link, sourcePath, resolver, obsidianSubpathResolver(app));
+}
+
 /** Feature hooks that preview and open pin links (see the file comment). */
 export function createLinkInteractions(ctx: LinkActionContext): FeatureInteractions {
   const mapsOf = (feature: Feature): NoteMap[] => ctx.noteMaps?.(feature) ?? [];
@@ -106,12 +129,16 @@ export function createLinkInteractions(ctx: LinkActionContext): FeatureInteracti
     if (closeTimer !== null) clearTimeout(closeTimer);
     closeTimer = null;
   };
-  /** Whether a feature is a pin whose link does not resolve (bead 6.6). */
-  const isBroken = (feature: Feature): boolean => {
+  /** A linked pin's link, where it resolves from, and what is wrong with it; null otherwise. */
+  const linked = (feature: Feature): { link: string; sourcePath: string; status: LinkStatus } | null => {
     const link = linkOf(feature);
     const sourcePath = ctx.sourcePath();
-    return link !== null && sourcePath !== null && !linkResolves(ctx.app, link, sourcePath);
+    return link === null || sourcePath === null ? null : { link, sourcePath, status: linkStatusOf(ctx.app, link, sourcePath) };
   };
+  /** Whether "Relink…" applies: the note or its heading is missing. */
+  const needsRelink = (feature: Feature): boolean => (linked(feature)?.status ?? "ok") !== "ok";
+  /** The linktext to preview or open: the note alone when its heading is missing. */
+  const target = (link: string, status: LinkStatus): string => (status === "missing-section" ? splitLinktext(link).path : link);
   /** A small popup beside the pin (clear of the page preview) listing "Open map: <name>" and "Relink…" buttons; closes when the pointer leaves it and the pin. */
   function showPopup(items: { title: string; run: (e: MouseEvent) => void }[], targetEl: HTMLElement): void {
     closePopup();
@@ -150,21 +177,20 @@ export function createLinkInteractions(ctx: LinkActionContext): FeatureInteracti
     onHover(feature, event, targetEl) {
       const maps = mapsOf(feature);
       const items = maps.map((map) => ({ title: openMapTitle(map), run: (e: MouseEvent) => openMap(map, e) }));
-      if (ctx.relink && isBroken(feature)) items.push({ title: RELINK_TITLE, run: () => ctx.relink?.(feature) });
+      if (ctx.relink && needsRelink(feature)) items.push({ title: RELINK_TITLE, run: () => ctx.relink?.(feature) });
       if (items.length > 0 && targetEl) {
         cancelClose();
         showPopup(items, targetEl);
       }
-      const link = linkOf(feature);
-      const sourcePath = ctx.sourcePath();
-      if (link === null || sourcePath === null || !linkResolves(ctx.app, link, sourcePath)) return;
+      const info = linked(feature);
+      if (info === null || info.status === "missing-note") return;
       ctx.app.workspace.trigger("hover-link", {
         event,
         source: HOVER_SOURCE_ID,
         hoverParent: ctx.hoverParent,
         targetEl,
-        linktext: link,
-        sourcePath,
+        linktext: target(info.link, info.status),
+        sourcePath: info.sourcePath,
       });
     },
     onClick(feature, event) {
@@ -172,14 +198,13 @@ export function createLinkInteractions(ctx: LinkActionContext): FeatureInteracti
         ctx.onSelect(feature.id);
         return;
       }
-      const link = linkOf(feature);
-      const sourcePath = ctx.sourcePath();
-      if (link === null || sourcePath === null) return;
-      if (!linkResolves(ctx.app, link, sourcePath)) {
-        ctx.notify(`Note not found: ${link}`);
+      const info = linked(feature);
+      if (info === null) return;
+      if (info.status === "missing-note") {
+        ctx.notify(`Note not found: ${info.link}`);
         return;
       }
-      void ctx.app.workspace.openLinkText(link, sourcePath, Keymap.isModEvent(event));
+      void ctx.app.workspace.openLinkText(target(info.link, info.status), info.sourcePath, Keymap.isModEvent(event));
     },
     onContextMenu(feature, event) {
       const maps = mapsOf(feature);
@@ -188,7 +213,7 @@ export function createLinkInteractions(ctx: LinkActionContext): FeatureInteracti
         menu.addItem((item) => item.setTitle(openMapTitle(map)).setIcon("map").onClick((e) => openMap(map, e as MouseEvent)));
       }
       let relinkable = false;
-      if (ctx.relink && isBroken(feature)) {
+      if (ctx.relink && needsRelink(feature)) {
         relinkable = true;
         menu.addItem((item) => item.setTitle(RELINK_TITLE).setIcon("link").onClick(() => ctx.relink?.(feature)));
       }
