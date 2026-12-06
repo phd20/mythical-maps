@@ -143,6 +143,18 @@ describe("broken badge", () => {
     featureLayers.length = 0;
   });
 
+  it("draws a different badge for a missing heading, and the broken one wins", () => {
+    const r = createFeatureRenderer({ name: "map" } as unknown as L.Map, { icons, ownerDocument: doc as unknown as Document });
+    const html = () => ((r.layerFor("ppin0001") as unknown as MockFeatureLayer).options.icon as MockDivIcon).options.html as unknown as FakeEl;
+    r.render(model([pin("Inn#Cellar")]), { isMissingSection: () => true });
+    expect(html().find("mythical-map-pin-missing-section-badge")).toBeDefined();
+    expect(html().find("mythical-map-pin-broken-badge")).toBeUndefined();
+    r.render(model([pin("Inn#Cellar")]), { isBroken: () => true, isMissingSection: () => true });
+    expect(html().find("mythical-map-pin-broken-badge")).toBeDefined();
+    r.render(model([pin("Inn#Cellar")]), { isMissingSection: () => false });
+    expect(html().find("mythical-map-pin-missing-section-badge")).toBeUndefined();
+  });
+
   it("draws the badge while the view says the pin is broken and removes it when it resolves", () => {
     const r = createFeatureRenderer({ name: "map" } as unknown as L.Map, { icons, ownerDocument: doc as unknown as Document });
     const html = () => ((r.layerFor("ppin0001") as unknown as MockFeatureLayer).options.icon as MockDivIcon).options.html as unknown as FakeEl;

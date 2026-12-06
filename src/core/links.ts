@@ -15,6 +15,16 @@ export interface LinkResolver {
   resolve(linktext: string, sourcePath: string): string | null;
 }
 
+/**
+ * Whether a note has a `#heading` or `#^block` subpath. `null` means unknown
+ * (the note is not indexed yet, or is not markdown).
+ */
+export interface SubpathResolver {
+  has(notePath: string, subpath: string): boolean | null;
+}
+
+export type LinkStatus = "ok" | "missing-note" | "missing-section";
+
 export interface LinkInfo {
   featureId: string;
   link: string;
@@ -36,6 +46,19 @@ export function resolveLink(link: string, mapPath: string, resolver: LinkResolve
   const { path } = splitLinktext(link);
   if (path === "") return null; // same-file subpath; a map has no headings
   return resolver.resolve(path, mapPath);
+}
+
+/**
+ * What is wrong with a link, if anything. Separate from `resolveLink`, which
+ * stays path-only: a stale heading must not look like a missing note to the
+ * rename listener. An unknown subpath counts as `ok`.
+ */
+export function linkStatus(link: string, mapPath: string, resolver: LinkResolver, subpaths: SubpathResolver): LinkStatus {
+  const notePath = resolveLink(link, mapPath, resolver);
+  if (notePath === null) return "missing-note";
+  const { subpath } = splitLinktext(link);
+  if (subpath === "" || subpath === "#") return "ok";
+  return subpaths.has(notePath, subpath) === false ? "missing-section" : "ok";
 }
 
 const isLinkedPin = (f: Feature): f is PinFeature & { link: string } => f.type === "pin" && typeof f.link === "string";

@@ -202,14 +202,24 @@ export function noteNameFromLinktext(linktext: string): string {
   return (path.split("/").pop() ?? "").replace(/\.md$/i, "").trim();
 }
 
+/** The name a link suggests: its last heading, else the note's name (also for a block reference). */
+export function nameFromLinktext(linktext: string): string {
+  const { path, subpath } = splitLinktext(linktext);
+  if (path === "") return "";
+  const last = subpath.startsWith("#^") || subpath.startsWith("#[") ? "" : (subpath.split("#").pop() ?? "").trim();
+  return last !== "" ? last : noteNameFromLinktext(linktext);
+}
+
 /**
- * The `update` patch for a note chosen from a picker (`null` clears the link).
- * A pin with no name (blank, or still the one it was created with) also takes
- * the note's name, so both change in one edit; a chosen name is never replaced.
+ * The `update` patch for a note or heading chosen from a picker (`null` clears
+ * the link). A pin with no name (blank, or still the one it was created with)
+ * also takes the heading's or note's name, so both change in one edit; a
+ * chosen name is never replaced. `heading` is the heading's real text, which
+ * linktext may have had characters stripped from.
  */
-export function linkPatch(feature: Feature, linktext: string | null): FeaturePatch {
+export function linkPatch(feature: Feature, linktext: string | null, heading?: string): FeaturePatch {
   if (linktext === null) return { link: undefined };
-  const name = noteNameFromLinktext(linktext);
+  const name = heading?.trim() || nameFromLinktext(linktext);
   const current = (feature.name ?? "").trim();
   const unnamed = current === "" || current === DEFAULT_NAMES.pin;
   return unnamed && name !== "" ? { link: linktext, name } : { link: linktext };

@@ -84,6 +84,7 @@ import { createFeatureOp, createShapeOp, type CreatableKind, type DrawableKind, 
 import { descendantCount, featureCenter } from "../core/features";
 import { LOCKED_ERROR, MapStore, type ApplyResult, type Op } from "../core/document";
 import { parseMap, type ParseResult } from "../core/parse";
+import { splitLinktext, type LinkStatus } from "../core/links";
 import { linkPatch } from "../core/properties";
 import { FEATURE_TYPES, type Feature, type FeatureType, type LatLng, type MapDocument, type MapScale, type Viewport } from "../core/schema";
 import { stringifyMap } from "../core/serialize";
@@ -96,7 +97,7 @@ import { createToolbar, creationKindFor, EDIT_MODES, type EditMode, type Toolbar
 import { VIEW_TYPE_MAP } from "./constants";
 import { confirmDelete } from "./deleteConfirmModal";
 import { ImageSuggestModal, vaultImageFiles } from "./imageSuggestModal";
-import { createLinkInteractions, linkOf, linkResolves } from "./linkActions";
+import { createLinkInteractions, linkOf, linkStatusOf } from "./linkActions";
 import type { NoteMapsLookup } from "./noteMaps";
 import { openScaleDialog, type ScaleMode, type ScaleRequest } from "./scaleModal";
 import { scaleFromCalibration, scaleFromWidth } from "../core/measure";
@@ -709,24 +710,37 @@ export class MapView extends TextFileView {
     const base: RenderView = this.styleSource && path ? this.styleSource(path) : {};
     const lookup = this.noteMaps;
     const withMaps: RenderView = lookup && path ? { ...base, hasMap: (f) => lookup.forPin(f, path).length > 0 } : base;
-    // Bead 6.6: pins whose link does not resolve get the broken badge; the link itself is never touched.
-    return path ? { ...withMaps, isBroken: (f) => this.isBrokenPin(f, path) } : withMaps;
+    // Pins whose note or heading is missing get a badge; the link itself is never touched.
+    if (!path) return withMaps;
+    return {
+      ...withMaps,
+      isBroken: (f) => this.pinLinkStatus(f, path) === "missing-note",
+      isMissingSection: (f) => this.pinLinkStatus(f, path) === "missing-section",
+    };
   }
 
-  /** Bead 6.6: a linked pin whose `link` does not resolve to a vault file. */
-  private isBrokenPin(feature: Feature, path: string): boolean {
+  /** What is wrong with a pin's `link`; `ok` for features without one. */
+  private pinLinkStatus(feature: Feature, path: string): LinkStatus {
     const link = linkOf(feature);
-    return link !== null && !linkResolves(this.app, link, path);
+    return link === null ? "ok" : linkStatusOf(this.app, link, path);
   }
 
   /** Bead 6.6: pick a note and set the pin's `link` through `edit()` (lock enforced). Never clears. */
   relinkPin(id: string): void {
     const file = this.file;
     if (!file) return;
-    new LinkSuggestModal(this.app, file.path, false, (linktext) => {
+    // A missing heading starts the picker on that note's headings.
+    const current = this.styledMap()?.map.features.find((f) => f.id === id);
+    const link = current ? linkOf(current) : null;
+    let query = "";
+    if (link !== null && linkStatusOf(this.app, link, file.path) === "missing-section") {
+      const note = this.app.metadataCache.getFirstLinkpathDest(splitLinktext(link).path, file.path);
+      if (note) query = `${note.path}#`;
+    }
+    new LinkSuggestModal(this.app, file.path, false, (linktext, heading) => {
       const pin = this.styledMap()?.map.features.find((f) => f.id === id);
-      if (linktext !== null && pin) this.edit({ type: "update", id, patch: linkPatch(pin, linktext) });
-    }).open();
+      if (linktext !== null && pin) this.edit({ type: "update", id, patch: linkPatch(pin, linktext, heading) });
+    }, query).open();
   }
 
   /** Bead 6.3: which maps a pin's note lists (drill-down); set by the plugin. Null disables it. */

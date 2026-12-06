@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectLinks, findBroken, rewriteForRename, splitLinktext, type LinkResolver, type RenameContext } from "./links";
+import { collectLinks, findBroken, rewriteForRename, splitLinktext, type LinkResolver, type RenameContext, linkStatus } from "./links";
 import type { MapDocument } from "./schema";
 
 // --- Fake vault -------------------------------------------------------------
@@ -306,5 +306,33 @@ describe("rewriteForRename", () => {
     const map = makeMap();
     const ctx = renameCtx(map, FILES, "Notes/Unrelated.md", "Notes/Other.md");
     expect(rewriteForRename(map, ctx).map).toBe(map);
+  });
+});
+
+describe("linkStatus", () => {
+  const notes = { resolve: (linktext: string) => (linktext === "Westmarch" ? "Places/Westmarch.md" : null) };
+  const sections = (found: boolean | null) => ({ has: () => found });
+
+  it("reports a missing note whatever the subpath says", () => {
+    expect(linkStatus("Gone#Docks", "a.map", notes, sections(true))).toBe("missing-note");
+    expect(linkStatus("#Docks", "a.map", notes, sections(true))).toBe("missing-note");
+  });
+
+  it("reports a missing heading or block only when it is known to be absent", () => {
+    expect(linkStatus("Westmarch#Docks", "a.map", notes, sections(false))).toBe("missing-section");
+    expect(linkStatus("Westmarch#^abc", "a.map", notes, sections(false))).toBe("missing-section");
+    expect(linkStatus("Westmarch#Docks", "a.map", notes, sections(true))).toBe("ok");
+    expect(linkStatus("Westmarch#Docks", "a.map", notes, sections(null))).toBe("ok");
+  });
+
+  it("does not check a link without a subpath", () => {
+    expect(linkStatus("Westmarch", "a.map", notes, sections(false))).toBe("ok");
+    expect(linkStatus("Westmarch#", "a.map", notes, sections(false))).toBe("ok");
+  });
+
+  it("asks about the resolved note and the whole subpath", () => {
+    const asked: string[][] = [];
+    linkStatus("Westmarch#Docks#Taverns", "a.map", notes, { has: (n, s) => (asked.push([n, s]), true) });
+    expect(asked).toEqual([["Places/Westmarch.md", "#Docks#Taverns"]]);
   });
 });

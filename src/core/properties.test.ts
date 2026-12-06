@@ -142,6 +142,13 @@ describe("linkPatch", () => {
     expect(linkPatch(pin("New pin"), "Inn")).toEqual({ link: "Inn", name: "Inn" });
   });
 
+  it("names an unnamed pin from the chosen heading", () => {
+    expect(linkPatch(pin(), "Westmarch#Docks east", "Docks: east")).toEqual({ link: "Westmarch#Docks east", name: "Docks: east" });
+    expect(linkPatch(pin("New pin"), "Westmarch#Market#Taverns")).toEqual({ link: "Westmarch#Market#Taverns", name: "Taverns" });
+    expect(linkPatch(pin(), "Places/Westmarch#^abc123")).toEqual({ link: "Places/Westmarch#^abc123", name: "Westmarch" });
+    expect(linkPatch(pin("Keep"), "Westmarch#Docks", "Docks")).toEqual({ link: "Westmarch#Docks" });
+  });
+
   it("never replaces a name, and clearing changes only the link", () => {
     expect(linkPatch(pin("Keep"), "Inn")).toEqual({ link: "Inn" });
     expect(linkPatch(pin(), null)).toEqual({ link: undefined });
