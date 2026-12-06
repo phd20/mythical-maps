@@ -43,9 +43,9 @@ export function scanBrokenPins(source: BrokenPinSource, resolver: LinkResolver):
  * Set one pin's `link` in a map file's text, in canonical form. Returns the
  * input text unchanged when the file does not parse or has no such pin, so a
  * file that failed to parse is never rewritten. An empty `link` is refused
- * (links are never cleared). An unnamed pin also takes the note's name.
+ * (links are never cleared). An unnamed pin also takes the heading's or note's name.
  */
-export function relinkInText(text: string, featureId: string, link: string): string {
+export function relinkInText(text: string, featureId: string, link: string, heading?: string): string {
   if (link === "") return text;
   const parsed = parseMap(text);
   if (!parsed.ok) return text;
@@ -53,7 +53,7 @@ export function relinkInText(text: string, featureId: string, link: string): str
   const features = parsed.map.features.map((f) => {
     if (f.id !== featureId || f.type !== "pin") return f;
     found = true;
-    return { ...f, ...linkPatch(f, link) } as typeof f;
+    return { ...f, ...linkPatch(f, link, heading) } as typeof f;
   });
   if (!found) return text;
   return stringifyMap({ ...parsed.map, features });
