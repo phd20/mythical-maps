@@ -8,7 +8,7 @@
 
 - [x] 2.1 Link picker with `#` headings (`SuggestModal`, mock support)
 - [x] 2.2 Missing-heading badge, hover, click and Relink…
-- [ ] 2.3 Find broken pins lists missing headings
+- [x] 2.3 Find broken pins lists missing headings
 - [ ] 2.4 Check heading links by hand in the test vault
 
 ## 3. Docs

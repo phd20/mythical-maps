@@ -10,7 +10,7 @@
 import { parseMap } from "./parse";
 import { linkPatch } from "./properties";
 import { stringifyMap } from "./serialize";
-import { resolveLink, type LinkResolver } from "./links";
+import { linkStatus, type LinkResolver, type LinkStatus, type SubpathResolver } from "./links";
 
 export interface LinkedPinRef {
   featureId: string;
@@ -24,16 +24,24 @@ export interface BrokenPinSource {
   linkedPins(mapPath: string): LinkedPinRef[];
 }
 
-export interface BrokenPinGroup {
-  mapPath: string;
-  pins: LinkedPinRef[];
+export interface BrokenPin extends LinkedPinRef {
+  problem: Exclude<LinkStatus, "ok">;
 }
 
-/** Broken pins grouped by map. Only maps with at least one broken pin are listed, sorted by path; pins keep their order. */
-export function scanBrokenPins(source: BrokenPinSource, resolver: LinkResolver): BrokenPinGroup[] {
+export interface BrokenPinGroup {
+  mapPath: string;
+  pins: BrokenPin[];
+}
+
+/** Pins whose note or heading is missing, grouped by map. Only maps with at least one are listed, sorted by path; pins keep their order. */
+export function scanBrokenPins(source: BrokenPinSource, resolver: LinkResolver, subpaths: SubpathResolver): BrokenPinGroup[] {
   const groups: BrokenPinGroup[] = [];
   for (const mapPath of [...source.mapPaths()].sort()) {
-    const pins = source.linkedPins(mapPath).filter((p) => resolveLink(p.link, mapPath, resolver) === null);
+    const pins: BrokenPin[] = [];
+    for (const pin of source.linkedPins(mapPath)) {
+      const problem = linkStatus(pin.link, mapPath, resolver, subpaths);
+      if (problem !== "ok") pins.push({ ...pin, problem });
+    }
     if (pins.length > 0) groups.push({ mapPath, pins });
   }
   return groups;

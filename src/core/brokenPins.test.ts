@@ -6,6 +6,9 @@ import { parseMap } from "./parse";
 const existing = new Set(["Waterdeep", "Baldur's Gate"]);
 const resolver: LinkResolver = { resolve: (linktext) => (existing.has(linktext) ? `${linktext}.md` : null) };
 
+/** Only `#Docks` exists. */
+const subpaths = { has: (_notePath: string, subpath: string) => subpath === "#Docks" };
+
 function source(maps: Record<string, LinkedPinRef[]>): BrokenPinSource {
   return { mapPaths: () => Object.keys(maps), linkedPins: (p) => maps[p] ?? [] };
 }
@@ -20,32 +23,39 @@ describe("scanBrokenPins", () => {
         "empty.map": [],
       }),
       resolver,
+      subpaths,
     );
     expect(groups).toEqual([
-      { mapPath: "a.map", pins: [{ featureId: "q1", link: "Nowhere" }] },
+      { mapPath: "a.map", pins: [{ featureId: "q1", link: "Nowhere", problem: "missing-note" }] },
       {
         mapPath: "b.map",
         pins: [
-          { featureId: "p1", link: "Missing" },
-          { featureId: "p3", link: "Gone#Heading" },
+          { featureId: "p1", link: "Missing", problem: "missing-note" },
+          { featureId: "p3", link: "Gone#Heading", problem: "missing-note" },
         ],
       },
     ]);
   });
 
+  it("lists a pin whose heading is missing", () => {
+    expect(scanBrokenPins(source({ "a.map": [{ featureId: "p", link: "Waterdeep#Keep" }] }), resolver, subpaths)).toEqual([
+      { mapPath: "a.map", pins: [{ featureId: "p", link: "Waterdeep#Keep", problem: "missing-section" }] },
+    ]);
+  });
+
   it("returns an empty list when nothing is broken", () => {
-    expect(scanBrokenPins(source({ "a.map": [{ featureId: "p", link: "Waterdeep" }] }), resolver)).toEqual([]);
-    expect(scanBrokenPins(source({}), resolver)).toEqual([]);
+    expect(scanBrokenPins(source({ "a.map": [{ featureId: "p", link: "Waterdeep" }] }), resolver, subpaths)).toEqual([]);
+    expect(scanBrokenPins(source({}), resolver, subpaths)).toEqual([]);
   });
 
   it("re-resolves with the given resolver, ignoring any cached resolution", () => {
     const src = source({ "a.map": [{ featureId: "p", link: "Late" }] });
-    expect(scanBrokenPins(src, resolver)).toHaveLength(1);
-    expect(scanBrokenPins(src, { resolve: () => "Late.md" })).toEqual([]);
+    expect(scanBrokenPins(src, resolver, subpaths)).toHaveLength(1);
+    expect(scanBrokenPins(src, { resolve: () => "Late.md" }, subpaths)).toEqual([]);
   });
 
   it("treats a same-file subpath link as broken", () => {
-    expect(scanBrokenPins(source({ "a.map": [{ featureId: "p", link: "#Heading" }] }), resolver)).toHaveLength(1);
+    expect(scanBrokenPins(source({ "a.map": [{ featureId: "p", link: "#Heading" }] }), resolver, subpaths)).toHaveLength(1);
   });
 });
 
