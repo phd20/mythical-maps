@@ -13,4 +13,4 @@
 
 ## 3. Docs
 
-- [ ] 3.1 Document heading links (README, reference)
+- [x] 3.1 Document heading links (README, reference)
