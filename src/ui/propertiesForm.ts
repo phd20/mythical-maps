@@ -39,7 +39,7 @@ export interface PropertiesFormHost {
    * Open the note picker for a pin link (bead 6.1). `done` gets the chosen
    * linktext, or null to clear the link. Omitted: no "Choose…" button.
    */
-  chooseLink?(current: string, done: (linktext: string | null) => void): void;
+  chooseLink?(current: string, done: (linktext: string | null, heading?: string) => void): void;
   /**
    * Attach icon suggestions to the pin's icon box; `pick` gets the chosen icon
    * name. Returns a function that closes the suggestions. Omitted: plain text.
@@ -241,10 +241,10 @@ export class PropertiesForm {
     }
     chooseButton?.setAttribute("data-field-choose", spec.key);
     chooseButton?.addEventListener("click", () => {
-      chooseLink?.(input.value, (linktext) => {
+      chooseLink?.(input.value, (linktext, heading) => {
         input.value = linktext ?? "";
         this.clearError(control);
-        this.commitLink(control, linktext);
+        this.commitLink(control, linktext, heading);
       });
     });
     input.addEventListener("keydown", (evt) => {
@@ -348,11 +348,11 @@ export class PropertiesForm {
     this.applyEdit(feature.id, buildPatch(feature, spec, result.value), control);
   }
 
-  /** A note chosen (or cleared) in the picker; may also name an unnamed pin. */
-  private commitLink(control: Control, linktext: string | null): void {
+  /** A note or heading chosen (or the link cleared) in the picker; may also name an unnamed pin. */
+  private commitLink(control: Control, linktext: string | null, heading?: string): void {
     const feature = this.current();
     if (!feature) return;
-    const patch = linkPatch(feature, linktext);
+    const patch = linkPatch(feature, linktext, heading);
     const stored = (feature as { link?: string }).link ?? null;
     if (linktext === stored && patch.name === undefined) {
       control.sync(feature);

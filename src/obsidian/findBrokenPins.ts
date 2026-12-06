@@ -54,17 +54,17 @@ export async function openMapAtPin(app: App, mapPath: string, featureId: string)
 }
 
 /** Set a pin's link. True when it was saved or applied to the open view. */
-export async function relinkPin(app: App, mapPath: string, featureId: string, linktext: string): Promise<boolean> {
+export async function relinkPin(app: App, mapPath: string, featureId: string, linktext: string, heading?: string): Promise<boolean> {
   const view = openViewFor(app, mapPath);
   if (view) {
     const pin = view.styledMap()?.map.features.find((f) => f.id === featureId);
-    return pin ? view.edit({ type: "update", id: featureId, patch: linkPatch(pin, linktext) }).ok : false;
+    return pin ? view.edit({ type: "update", id: featureId, patch: linkPatch(pin, linktext, heading) }).ok : false;
   }
   const file = app.vault.getFileByPath(mapPath);
   if (!file) return false;
   let changed = false;
   await app.vault.process(file, (text) => {
-    const next = relinkInText(text, featureId, linktext);
+    const next = relinkInText(text, featureId, linktext, heading);
     changed = next !== text;
     return next;
   });
@@ -111,9 +111,9 @@ export class BrokenPinsModal extends Modal {
         });
         const relink = row.createEl("button", { text: "Relink…" });
         relink.addEventListener("click", () => {
-          new LinkSuggestModal(this.app, group.mapPath, false, (linktext) => {
+          new LinkSuggestModal(this.app, group.mapPath, false, (linktext, heading) => {
             if (linktext === null) return;
-            void relinkPin(this.app, group.mapPath, pin.featureId, linktext).then((ok) => {
+            void relinkPin(this.app, group.mapPath, pin.featureId, linktext, heading).then((ok) => {
               if (!ok) return;
               this.drop(group.mapPath, pin.featureId);
             });

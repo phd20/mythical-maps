@@ -57,6 +57,9 @@ export class Vault extends MockEvents {
   getFiles(): TFile[] {
     return [];
   }
+  getMarkdownFiles(): TFile[] {
+    return this.getFiles().filter((f) => f.extension === "md");
+  }
   getFileByPath(_path: string): TFile | null {
     return null;
   }
@@ -95,7 +98,11 @@ export class MetadataCache extends MockEvents {
     return omitMdExtension && file.extension === "md" ? file.path.slice(0, -3) : file.path;
   }
   /** No cached metadata by default; tests replace this per instance. */
-  getFileCache(_file: TFile): { frontmatter?: Record<string, unknown> } | null {
+  getFileCache(_file: TFile): {
+    frontmatter?: Record<string, unknown>;
+    headings?: { heading: string; level: number }[];
+    blocks?: Record<string, unknown>;
+  } | null {
     return null;
   }
 }
@@ -606,6 +613,79 @@ export abstract class FuzzySuggestModal<T> extends Modal {
     this.close();
     this.onChooseItem(item, {});
   }
+}
+
+// --- Heading links: SuggestModal, fuzzy search and heading helpers ---
+
+export abstract class SuggestModal<T> extends Modal {
+  placeholder = "";
+  emptyStateText = "";
+  instructions: { command: string; purpose: string }[] = [];
+  /** The input surface the picker uses: a value and an "input" event. */
+  inputEl = {
+    value: "",
+    events: [] as string[],
+    dispatchEvent(e: Event): boolean {
+      this.events.push(e.type);
+      return true;
+    },
+  };
+  setPlaceholder(placeholder: string): void {
+    this.placeholder = placeholder;
+  }
+  setInstructions(instructions: { command: string; purpose: string }[]): void {
+    this.instructions = instructions;
+  }
+  abstract getSuggestions(query: string): T[];
+  abstract renderSuggestion(item: T, el: HTMLElement): void;
+  abstract onChooseSuggestion(item: T, evt: unknown): void;
+  /** Test helper: the rendered text of each suggestion for `query`. */
+  rows(query: string): string[] {
+    return this.getSuggestions(query).map((item) => {
+      const el = new MockElement();
+      this.renderSuggestion(item, el as unknown as HTMLElement);
+      return el.textContent;
+    });
+  }
+  /** Test helper: pick the suggestion at `index` for `query`. */
+  choose(query: string, index = 0): void {
+    const item = this.getSuggestions(query)[index];
+    if (item === undefined) throw new Error(`No suggestion ${index} for "${query}"`);
+    this.close();
+    this.onChooseSuggestion(item, {});
+  }
+}
+
+/** Case-insensitive subsequence match; shorter texts score higher, standing in for Obsidian's ranking. */
+export function prepareFuzzySearch(query: string): (text: string) => { score: number; matches: [number, number][] } | null {
+  const wanted = query.toLowerCase().replace(/\s+/g, "");
+  return (text) => {
+    let i = 0;
+    for (const ch of text.toLowerCase()) if (ch === wanted[i]) i++;
+    return i === wanted.length ? { score: -text.length, matches: [] } : null;
+  };
+}
+
+export function stripHeadingForLink(heading: string): string {
+  return heading.replace(/[:#|^\\\r\n]|%%|\[\[|\]\]/g, " ").replace(/ +/g, " ").trim();
+}
+
+/** Heading paths (`#A#B`) and block ids (`#^id`), matched case-insensitively. */
+export function resolveSubpath(
+  cache: { headings?: { heading: string; level: number }[]; blocks?: Record<string, unknown> },
+  subpath: string,
+): object | null {
+  const parts = subpath.split("#").filter(Boolean);
+  if (parts[0]?.startsWith("^")) return cache.blocks?.[parts[0].slice(1).toLowerCase()] ? {} : null;
+  let level = 0;
+  let next = 0;
+  for (const h of cache.headings ?? []) {
+    if (h.level > level && stripHeadingForLink(h.heading).toLowerCase() === parts[next]?.toLowerCase()) {
+      level = h.level;
+      if (++next === parts.length) return {};
+    }
+  }
+  return null;
 }
 
 // --- Bead 6.2: hover link sources, openLinkText and Keymap ---

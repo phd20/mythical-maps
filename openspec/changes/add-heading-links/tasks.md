@@ -6,7 +6,7 @@
 
 ## 2. In Obsidian
 
-- [ ] 2.1 Link picker with `#` headings (`SuggestModal`, mock support)
+- [x] 2.1 Link picker with `#` headings (`SuggestModal`, mock support)
 - [ ] 2.2 Missing-heading badge, hover, click and Relink…
 - [ ] 2.3 Find broken pins lists missing headings
 - [ ] 2.4 Check heading links by hand in the test vault

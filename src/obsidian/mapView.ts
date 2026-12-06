@@ -723,9 +723,9 @@ export class MapView extends TextFileView {
   relinkPin(id: string): void {
     const file = this.file;
     if (!file) return;
-    new LinkSuggestModal(this.app, file.path, false, (linktext) => {
+    new LinkSuggestModal(this.app, file.path, false, (linktext, heading) => {
       const pin = this.styledMap()?.map.features.find((f) => f.id === id);
-      if (linktext !== null && pin) this.edit({ type: "update", id, patch: linkPatch(pin, linktext) });
+      if (linktext !== null && pin) this.edit({ type: "update", id, patch: linkPatch(pin, linktext, heading) });
     }).open();
   }
 
