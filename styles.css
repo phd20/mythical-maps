@@ -871,6 +871,30 @@
   display: none;
 }
 
+.mythical-map-view .mythical-map-panel-differ {
+  flex: none;
+  min-width: 1.4em;
+  padding: 0 var(--size-2-2);
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  text-align: center;
+}
+
+.mythical-map-view .mythical-map-panel-differ.is-hidden {
+  display: none;
+}
+
+.mythical-map-view.mythical-map-preset-compare .mythical-map-preset-columns {
+  display: flex;
+  gap: var(--size-4-4);
+}
+
+.mythical-map-view.mythical-map-preset-compare .mythical-map-preset-column {
+  flex: 1;
+}
+
 /* Preset manager dialog (the dialog carries mythical-map-view) */
 .mythical-map-view.mythical-map-preset-manager .mythical-map-preset-row {
   display: flex;

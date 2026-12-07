@@ -216,3 +216,21 @@ export function planSavePinPreset(map: MapDocument, library: readonly LibraryPre
   const saved = savePinAsPreset(map, pinId, trimmed, added.id);
   return saved.ok ? { ok: true, op: saved.op, library: added.library } : saved;
 }
+
+/** One line of a style for a side-by-side display: a label and the stored value, or "Default" when the field is not stored. */
+export interface StyleLine {
+  label: string;
+  value: string;
+}
+
+export const UNSET_STYLE_TEXT = "Default";
+
+/** The four style fields as label and value lines, in a fixed order. */
+export function describeStyle(style: PinStyle | undefined): StyleLine[] {
+  return [
+    { label: "Icon", value: style?.iconGlyph ?? UNSET_STYLE_TEXT },
+    { label: "Colour", value: style?.iconColor ?? UNSET_STYLE_TEXT },
+    { label: "Shape", value: style?.iconShape ?? UNSET_STYLE_TEXT },
+    { label: "Size", value: style?.iconSize ?? UNSET_STYLE_TEXT },
+  ];
+}

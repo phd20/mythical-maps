@@ -99,7 +99,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
   - Spec: pin-presets "Manage map presets"
   - Accept: a button in the panel header and a command open the manager for the current map; each row shows name, glyph, colour, shape and size controls, the usage count and the library status; edits are `upsertPreset` ops (one undo step each); delete asks bake or unset only when `presetUsage` is above 0 and uses `deletePreset`; all controls are disabled with a reason while locked; the manager is built in the view's `ownerDocument`; tests cover rename, edit, both delete modes, an unused delete and lock
   - Verify: auto
-- [ ] 3.5 Update from library, Save to library, differ count (`obsidian/presetManagerModal.ts`, `obsidian/presetCompareModal.ts`, `obsidian/panelView.ts`)
+- [x] 3.5 Update from library, Save to library, differ count (`obsidian/presetManagerModal.ts`, `obsidian/presetCompareModal.ts`, `obsidian/panelView.ts`)
   - Depends: 1.6, 2.1, 3.4
   - Spec: pin-presets "Update from library", "Save to library"
   - Accept: a row with status `differs` shows a badge, **Update** (opens a modal with both styles side by side and Update or Keep; Update runs the `updateFromLibrary` op) and **Save to library**; `missing` shows "Not in library" and offers no Update; **Update all** asks once with the names and applies one `batch`; the panel header shows the count of differing presets with no popup or notice and updates when the library or the map changes; saving to the library edits settings only and is allowed while locked; tests cover the badge, Update, Keep, both-sides-changed display, missing, Update all in one undo step, push to an existing and a new entry, and the count

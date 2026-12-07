@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MapStore } from "./document";
 import {
   addLibraryPreset,
+  describeStyle,
   differingPresets,
   libraryPresetSchema,
   libraryStatus,
@@ -292,5 +293,17 @@ describe("planSavePinPreset (spec pin-presets \"Save a pin's style as a preset\"
       const plan = run(pinMap({}), scope);
       expect(plan.ok ? "" : plan.error).toMatch(/no style/);
     }
+  });
+});
+
+describe("describeStyle", () => {
+  it("lists the four fields in order, with Default for a field that is not stored", () => {
+    expect(describeStyle({ iconGlyph: "castle", iconColor: "#C0392B" })).toEqual([
+      { label: "Icon", value: "castle" },
+      { label: "Colour", value: "#C0392B" },
+      { label: "Shape", value: "Default" },
+      { label: "Size", value: "Default" },
+    ]);
+    expect(describeStyle(undefined).every((line) => line.value === "Default")).toBe(true);
   });
 });

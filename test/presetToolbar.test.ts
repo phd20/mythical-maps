@@ -279,3 +279,52 @@ describe("MapView.savePinAsPreset (spec pin-presets \"Save a pin's style as a pr
     expect(saved).toEqual([]);
   });
 });
+
+describe("MapView.savePresetToLibrary and the library hooks (spec pin-presets \"Save to library\")", () => {
+  const LIB: LibraryPreset = { id: "lib00001", name: "Town", style: { iconGlyph: "tent" } };
+  function withPreset(from?: string) {
+    const h = open([LIB]);
+    const saved: LibraryPreset[][] = [];
+    h.view.saveLibrary = (lib) => saved.push(lib);
+    h.view.edit({ type: "upsertPreset", preset: { ...TOWN, ...(from ? { from } : {}) } });
+    return { ...h, saved };
+  }
+
+  it("pushes the style to the entry that from names, with no map edit, even while locked", () => {
+    const { view, saved } = withPreset("lib00001");
+    view.setLocked(true);
+    const before = view.mapStore!.map;
+    expect(view.savePresetToLibrary(TOWN.id)).toEqual({ ok: true });
+    expect(view.mapStore!.map).toBe(before);
+    expect(saved[0]).toEqual([{ ...LIB, style: TOWN.style }]);
+  });
+
+  it("adds a new entry and sets from for a preset with none", () => {
+    const { view, saved } = withPreset();
+    expect(view.savePresetToLibrary(TOWN.id)).toEqual({ ok: true });
+    const entry = saved[0]?.at(-1);
+    expect(entry).toMatchObject({ name: "Town", style: TOWN.style });
+    expect(view.mapStore!.map.pinPresets?.[0]?.from).toBe(entry?.id);
+  });
+
+  it("leaves the library alone when the map edit is refused by the lock", () => {
+    const { view, saved } = withPreset();
+    view.setLocked(true);
+    expect(view.savePresetToLibrary(TOWN.id)).toEqual({ ok: false, error: LOCKED_NOTICE });
+    expect(saved).toEqual([]);
+  });
+
+  it("refuses an unknown preset", () => {
+    const { view } = withPreset();
+    expect(view.savePresetToLibrary("nope0000").ok).toBe(false);
+  });
+
+  it("tells listeners when the library changes, so the panel count follows", () => {
+    const { view } = withPreset();
+    let calls = 0;
+    view.onViewChange(() => calls++);
+    view.refreshStyles();
+    expect(calls).toBe(1);
+    expect(view.libraryPresets()).toEqual([LIB]);
+  });
+});

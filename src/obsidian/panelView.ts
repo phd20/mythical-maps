@@ -15,6 +15,7 @@ import { PropertiesForm } from "../ui/propertiesForm";
 import { IconSuggest } from "./iconSuggest";
 import { LinkSuggestModal } from "./linkSuggestModal";
 import { SavePresetModal } from "./savePresetModal";
+import { differingPresets } from "../core/presetLibrary";
 import { MapView, SHOW_PANEL_TITLE } from "./mapView";
 
 export const VIEW_TYPE_PANEL = "mythical-map-panel";
@@ -116,6 +117,7 @@ export class MapPanelView extends ItemView {
     }
     const { panel, form } = this.built;
     panel.update(shown.map);
+    panel.setDifferCount(differingPresets(shown.map, view.libraryPresets()).length);
     form.update(shown.map);
     panel.setSelected(view.selectedId);
     form.setSelected(view.selectedId);

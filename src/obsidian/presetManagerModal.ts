@@ -10,7 +10,15 @@
 import { Modal, type App } from "obsidian";
 import { editedPreset, presetUsage, type PresetEdit, type RemoveMode } from "../core/presets";
 import { isValidHexColor, DEFAULT_STYLES } from "../core/style";
-import { libraryStatus, type LibraryPreset, type LibraryStatus } from "../core/presetLibrary";
+import {
+  differingPresets,
+  findLibraryPreset,
+  libraryStatus,
+  updateAllFromLibrary,
+  updateFromLibrary,
+  type LibraryPreset,
+  type LibraryStatus,
+} from "../core/presetLibrary";
 import { ICON_SHAPES, ICON_SIZES, type MapDocument, type PinPreset } from "../core/schema";
 import type { ApplyResult } from "../core/document";
 import type { EditOp } from "./mapView";
@@ -22,6 +30,10 @@ export const NAME_NEEDED = "A preset needs a name.";
 export const BAD_COLOUR = "Enter a colour as #RRGGBB.";
 export const DEFAULT_CHOICE_LABEL = "Default";
 export const DELETE_LABEL = "Delete";
+export const UPDATE_LABEL = "Update";
+export const UPDATE_ALL_LABEL = "Update all";
+export const SAVE_TO_LIBRARY_LABEL = "Save to library";
+export const LOCKED_SAVE_REASON = "The map is locked. Unlock it to add this preset to the library.";
 
 export const STATUS_LABELS: Record<LibraryStatus, string> = {
   none: "",
@@ -44,6 +56,12 @@ export interface PresetManagerHost {
   edit(op: EditOp): ApplyResult;
   /** Ask what to do with the pins that use a preset; null: cancel. */
   chooseDeleteMode(preset: PinPreset, usage: number): Promise<RemoveMode | null>;
+  /** Show both styles and ask: Update (true) or Keep (false). */
+  chooseUpdate(preset: PinPreset, original: LibraryPreset): Promise<boolean>;
+  /** List the presets and ask once: Update all (true) or Cancel (false). */
+  confirmUpdateAll(presets: PinPreset[]): Promise<boolean>;
+  /** Save a map preset to the library (the view stores the library in the settings). */
+  saveToLibrary(preset: PinPreset): { ok: true } | { ok: false; error: string };
   /** Call `listener` when the map or the lock changes; returns a function that stops it. */
   subscribe(listener: () => void): () => void;
   /** Icon suggestions for an icon box; omitted: plain text. */
@@ -52,6 +70,8 @@ export interface PresetManagerHost {
 
 export class PresetManagerModal extends Modal {
   private listEl: HTMLElement | null = null;
+  /** The message of the last action that failed, shown above the list. */
+  private messageEl: HTMLElement | null = null;
   private unsubscribe: (() => void) | null = null;
   private closers: Array<() => void> = [];
 
@@ -68,6 +88,7 @@ export class PresetManagerModal extends Modal {
     contentEl.addClass("mythical-map-view", "mythical-map-preset-manager");
     contentEl.empty();
     contentEl.createEl("h3", { text: PRESET_MANAGER_TITLE });
+    this.messageEl = contentEl.createDiv({ cls: "mythical-map-preset-error mythical-map-preset-message" });
     this.listEl = contentEl.createDiv({ cls: "mythical-map-preset-list" });
     this.unsubscribe = this.host.subscribe(() => this.render());
     this.render();
@@ -99,6 +120,14 @@ export class PresetManagerModal extends Modal {
       return;
     }
     const library = this.host.library();
+    const differing = differingPresets(map, library);
+    if (differing.length > 0) {
+      const all = list.createEl("button", { text: `${UPDATE_ALL_LABEL} (${differing.length})` });
+      all.setAttribute("data-preset-action", "update-all");
+      all.disabled = locked;
+      if (locked) all.setAttribute("title", LOCKED_REASON);
+      all.addEventListener("click", () => void this.updateAll());
+    }
     for (const preset of presets) this.renderRow(list, map, preset, library, locked);
   }
 
@@ -173,6 +202,19 @@ export class PresetManagerModal extends Modal {
     const statusEl = row.createSpan({ cls: "mythical-map-preset-status", text: STATUS_LABELS[status] });
     statusEl.setAttribute("data-preset-status", status);
 
+    const action = (key: string, label: string, disabled: boolean, reason: string, run: () => void): void => {
+      const button = row.createEl("button", { text: label });
+      button.setAttribute("data-preset-action", key);
+      button.disabled = disabled;
+      if (disabled) button.setAttribute("title", reason);
+      button.addEventListener("click", () => run());
+    };
+    // Update replaces the map preset's style, so it needs an unlocked map. Saving to an existing
+    // library entry only changes the settings; a new entry also sets `from` on the preset.
+    if (status === "differs") action("update", UPDATE_LABEL, locked, LOCKED_REASON, () => void this.update(preset));
+    const editsMap = findLibraryPreset(library, preset.from ?? "") === undefined;
+    action("save-to-library", SAVE_TO_LIBRARY_LABEL, locked && editsMap, LOCKED_SAVE_REASON, () => this.saveToLibrary(preset));
+
     const remove = row.createEl("button", { cls: "mod-warning", text: DELETE_LABEL });
     remove.setAttribute("data-preset-action", "delete");
     remove.disabled = locked;
@@ -187,5 +229,43 @@ export class PresetManagerModal extends Modal {
     const mode = usage === 0 ? "unset" : await this.host.chooseDeleteMode(preset, usage);
     if (mode === null) return;
     this.host.edit({ type: "deletePreset", id: preset.id, mode });
+  }
+
+  private say(message: string): void {
+    this.messageEl?.setText(message);
+  }
+
+  /** Update one preset from its library original, after the user has seen both styles. */
+  async update(preset: PinPreset): Promise<void> {
+    this.say("");
+    const map = this.host.map();
+    if (!map) return;
+    const library = this.host.library();
+    const step = updateFromLibrary(map, library, preset.id);
+    if (!step.ok) return this.say(step.error);
+    const original = findLibraryPreset(library, preset.from ?? "");
+    if (!original || !(await this.host.chooseUpdate(preset, original))) return;
+    const result = this.host.edit(step.op);
+    if (!result.ok) this.say(result.error);
+  }
+
+  /** Update every differing preset in one undo step, after one confirmation. */
+  async updateAll(): Promise<void> {
+    this.say("");
+    const map = this.host.map();
+    if (!map) return;
+    const library = this.host.library();
+    const plan = updateAllFromLibrary(map, library);
+    if (!plan.ok) return this.say(plan.error);
+    if (!(await this.host.confirmUpdateAll(differingPresets(map, library)))) return;
+    const result = this.host.edit(plan.op);
+    if (!result.ok) this.say(result.error);
+  }
+
+  /** Save a preset to the library: the library entry takes its style, or a new entry is added. */
+  saveToLibrary(preset: PinPreset): void {
+    this.say("");
+    const result = this.host.saveToLibrary(preset);
+    if (!result.ok) this.say(result.error);
   }
 }

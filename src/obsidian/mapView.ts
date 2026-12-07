@@ -81,7 +81,7 @@ import {
   type WorkspaceLeaf,
 } from "obsidian";
 import { createFeatureOp, createShapeOp, type CreatableKind, type DrawableKind, type LatLngLike } from "../core/create";
-import { normalizeChoice, placementChoices, planSavePinPreset, type LibraryPreset, type PresetChoice, type SaveScope } from "../core/presetLibrary";
+import { normalizeChoice, placementChoices, planSavePinPreset, saveToLibrary, type LibraryPreset, type PresetChoice, type SaveScope } from "../core/presetLibrary";
 import { descendantCount, featureCenter } from "../core/features";
 import { LOCKED_ERROR, MapStore, type ApplyResult, type Op } from "../core/document";
 import { parseMap, type ParseResult } from "../core/parse";
@@ -102,6 +102,7 @@ import { createLinkInteractions, linkOf, linkStatusOf } from "./linkActions";
 import type { NoteMapsLookup } from "./noteMaps";
 import { askDeleteMode } from "./deletePresetModal";
 import { IconSuggest } from "./iconSuggest";
+import { askUpdateAll, askUpdateFromLibrary } from "./presetCompareModal";
 import { PresetManagerModal } from "./presetManagerModal";
 import { openScaleDialog, type ScaleMode, type ScaleRequest } from "./scaleModal";
 import { scaleFromCalibration, scaleFromWidth } from "../core/measure";
@@ -341,12 +342,40 @@ export class MapView extends TextFileView {
       locked: () => this.isLocked,
       edit: (op) => this.edit(op),
       chooseDeleteMode: (preset, usage) => askDeleteMode(this.app, preset.name, usage),
+      chooseUpdate: (preset, original) => askUpdateFromLibrary(this.app, preset, original),
+      confirmUpdateAll: (presets) => askUpdateAll(this.app, presets),
+      saveToLibrary: (preset) => this.savePresetToLibrary(preset.id),
       subscribe: (listener) => this.onViewChange(listener),
       suggestIcons: (input, pick) => {
         const suggest = new IconSuggest(this.app, input, pick);
         return () => suggest.close();
       },
     }).open();
+  }
+
+  /** The library presets, for the panel's count of presets that differ from it. */
+  libraryPresets(): readonly LibraryPreset[] {
+    return this.library();
+  }
+
+  /**
+   * "Save to library" for a map preset (spec pin-presets "Save to library").
+   * An existing entry takes the preset's style: only the library changes, so
+   * it works while locked. A new entry also sets `from` on the preset, a map
+   * edit that runs first, so a refusal leaves the library alone.
+   */
+  savePresetToLibrary(presetId: string): { ok: true } | { ok: false; error: string } {
+    const store = this.store;
+    const preset = store?.map.pinPresets?.find((p) => p.id === presetId);
+    if (!store || !preset) return { ok: false, error: `preset "${presetId}" does not exist` };
+    if (!this.saveLibrary) return { ok: false, error: "The library cannot be changed here." };
+    const saved = saveToLibrary(this.library(), preset);
+    if (saved.created) {
+      const result = this.edit({ type: "upsertPreset", preset: { ...preset, from: saved.from } });
+      if (!result.ok) return { ok: false, error: result.error === LOCKED_ERROR ? LOCKED_NOTICE : result.error };
+    }
+    this.saveLibrary(saved.library);
+    return { ok: true };
   }
 
   /** Stores a changed library in the settings; set by the plugin. Null: the library cannot change. */
@@ -785,6 +814,7 @@ export class MapView extends TextFileView {
   refreshStyles(): void {
     if (this.viewState.kind === "ok") this.baseMap?.render(this.viewState.map, this.renderView(this.viewState.map));
     this.refreshPresetChoices(); // the library may have changed too
+    this.emitChange(); // the panel's count of differing presets follows the library
   }
 
   /** `map` is the model being drawn: its pin presets are part of how a pin resolves its style. */

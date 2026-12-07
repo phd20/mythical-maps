@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { MockElement } from "./mocks/obsidian";
 import { MapStore, type ApplyResult } from "../src/core/document";
 import type { Feature, MapDocument } from "../src/core/schema";
-import { FeaturePanel, NEW_FOLDER_NAME, PRESETS_LABEL, type FeaturePanelHost } from "../src/ui/featurePanel";
+import { FeaturePanel, NEW_FOLDER_NAME, PRESETS_LABEL, differLabel, type FeaturePanelHost } from "../src/ui/featurePanel";
 import type { EditOp } from "../src/obsidian/mapView";
 
 // The shared mock element is minimal; add the few DOM members the panel touches.
@@ -132,5 +132,28 @@ describe("FeaturePanel presets button", () => {
     const button = make(() => opened++);
     button?.listeners.click?.forEach((cb) => cb({ type: "click" }));
     expect(opened).toBe(1);
+  });
+});
+
+describe("FeaturePanel differ count (spec pin-presets \"Update from library\")", () => {
+  const make = () => {
+    const parent = new MockElement() as unknown as HTMLElement;
+    const panel = new FeaturePanel(parent, { edit: () => ({ ok: true }) as ApplyResult, select: () => {}, notify: () => {} });
+    const el = () => (panel.el as unknown as MockElement).findAll((e) => e.classes.has("mythical-map-panel-differ"))[0]!;
+    return { panel, el };
+  };
+
+  it("is hidden at zero and shows the count with a label otherwise", () => {
+    const { panel, el } = make();
+    expect(el().classes.has("is-hidden")).toBe(true);
+    panel.setDifferCount(3);
+    expect(el().classes.has("is-hidden")).toBe(false);
+    expect(el().text).toBe("3");
+    expect(el().attributes["aria-label"]).toBe(differLabel(3));
+    panel.setDifferCount(1);
+    expect(el().attributes["aria-label"]).toBe("1 preset differs from the library");
+    panel.setDifferCount(0);
+    expect(el().classes.has("is-hidden")).toBe(true);
+    expect(el().attributes["aria-label"]).toBeUndefined();
   });
 });
