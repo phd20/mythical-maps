@@ -50,7 +50,7 @@ export default class MythicalMapsPlugin extends Plugin {
       const view = new MapView(leaf);
       view.noteMaps = this.noteMaps.lookup;
       view.panelHost = panel;
-      view.styleSource = (mapPath) => this.styleOverrides.viewFor(mapPath);
+      view.styleSource = (mapPath, map) => this.styleOverrides.viewFor(mapPath, map);
       return view;
     });
     this.registerExtensions([MAP_EXTENSION], VIEW_TYPE_MAP);

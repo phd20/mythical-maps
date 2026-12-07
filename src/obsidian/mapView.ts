@@ -692,7 +692,7 @@ export class MapView extends TextFileView {
 
   // --- Bead 7.1: frontmatter style overrides (see styleOverrides.ts) ---
   /** Builds the renderer's `RenderView` (style resolver) for a map path; set by the plugin. Null draws plugin defaults. */
-  styleSource: ((mapPath: string) => RenderView) | null = null;
+  styleSource: ((mapPath: string, map: MapDocument) => RenderView) | null = null;
 
   /** The shown map and its path, or null outside the ok state. */
   styledMap(): { map: MapDocument; path: string } | null {
@@ -702,12 +702,13 @@ export class MapView extends TextFileView {
 
   /** Re-render features with freshly resolved styles (a linked note or the settings changed). Never writes. */
   refreshStyles(): void {
-    if (this.viewState.kind === "ok") this.baseMap?.render(this.viewState.map, this.renderView());
+    if (this.viewState.kind === "ok") this.baseMap?.render(this.viewState.map, this.renderView(this.viewState.map));
   }
 
-  private renderView(): RenderView {
+  /** `map` is the model being drawn: its pin presets are part of how a pin resolves its style. */
+  private renderView(map: MapDocument): RenderView {
     const path = this.file?.path;
-    const base: RenderView = this.styleSource && path ? this.styleSource(path) : {};
+    const base: RenderView = this.styleSource && path ? this.styleSource(path, map) : {};
     const lookup = this.noteMaps;
     const withMaps: RenderView = lookup && path ? { ...base, hasMap: (f) => lookup.forPin(f, path).length > 0 } : base;
     // Pins whose note or heading is missing get a badge; the link itself is never touched.
@@ -760,7 +761,7 @@ export class MapView extends TextFileView {
     const result = store.apply(op);
     if (!result.ok) {
       this.notify(result.error === LOCKED_ERROR ? LOCKED_NOTICE : result.error);
-      this.baseMap?.render(store.map, this.renderView());
+      this.baseMap?.render(store.map, this.renderView(store.map));
       return result;
     }
     this.requestSave();
@@ -849,7 +850,7 @@ export class MapView extends TextFileView {
       this.render(sameFrame && live ? live : undefined);
       return;
     }
-    baseMap.render(map, this.renderView());
+    baseMap.render(map, this.renderView(map));
     baseMap.measure?.refresh();
     if (this.statusEl) this.fillStatus(this.statusEl, map);
     this.emitChange();
@@ -945,7 +946,7 @@ export class MapView extends TextFileView {
         },
         // Invalid geometry (too few vertices): put the layer back to what the model says.
         rejected: () => {
-          if (this.viewState.kind === "ok") this.baseMap?.render(this.viewState.map, this.renderView());
+          if (this.viewState.kind === "ok") this.baseMap?.render(this.viewState.map, this.renderView(this.viewState.map));
         },
       },
       ...(viewport ? { viewport } : {}),
@@ -960,7 +961,7 @@ export class MapView extends TextFileView {
     this.refreshModeUi();
     this.pushEditState();
     this.mountedImageKey = this.imageKey(map);
-    this.baseMap.render(map, this.renderView());
+    this.baseMap.render(map, this.renderView(map));
     if (!imageUrl) this.renderMissingImage(el, map.image.path);
     this.statusEl = el.createDiv({ cls: "mythical-map-status" });
     this.fillStatus(this.statusEl, map);

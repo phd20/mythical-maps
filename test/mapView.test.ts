@@ -991,6 +991,29 @@ describe("document store wiring (bead 5.1)", () => {
     expect(mount()?.renderViews.every((v) => (v as { styled?: boolean }).styled === true)).toBe(true);
   });
 
+  it("hands the style source the map being drawn, so a preset edit restyles its pins", () => {
+    const app = new App();
+    withFiles(app, ["Maps/fixture-4k.png"]);
+    const { view } = open("Maps/all-types.map", undefined, app);
+    const seen: Array<MapDocument | undefined> = [];
+    view.styleSource = (_path, map) => {
+      seen.push(map);
+      return {};
+    };
+    (view as unknown as { loadFile(f: TFile, d: string): void }).loadFile(new TFile("Maps/all-types.map"), fixture("all-types.map"));
+    view.notify = () => {};
+    const town = { id: "k3f9a2xq", name: "Town", style: { iconGlyph: "castle" } };
+    expect(view.edit({ type: "upsertPreset", preset: town }).ok).toBe(true);
+    expect(seen.at(-1)?.pinPresets).toEqual([town]);
+    expect(view.edit({ type: "update", id: "pwestm01", patch: { preset: town.id } }).ok).toBe(true);
+    expect(seen.at(-1)?.features.find((f) => f.id === "pwestm01")).toMatchObject({ preset: town.id });
+    view.undo();
+    expect(seen.at(-1)?.features.find((f) => f.id === "pwestm01")).not.toHaveProperty("preset");
+    view.setLocked(true);
+    view.edit({ type: "upsertPreset", preset: { ...town, name: "Locked" } });
+    expect(seen.at(-1)?.pinPresets?.[0]?.name).toBe("Town");
+  });
+
   it("undoing an image change remounts the base map on the old image", async () => {
     const app = new App();
     const [image] = withFiles(app, ["Maps/new.png"]);

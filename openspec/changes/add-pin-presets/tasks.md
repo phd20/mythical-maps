@@ -61,7 +61,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
   - Spec: plugin-settings "Settings tab"
   - Accept: `MythicalMapsSettings` gains `presetLibrary: LibraryPreset[]` (default empty) and `seedNewMaps: boolean` (default false); `mergeSettings` keeps valid entries, repairs or drops an entry with a bad id, empty name or bad style field, drops duplicate ids, and never throws; `settingsVersion` handling is unchanged; tests cover defaults, a valid library, an invalid entry and a duplicate id
   - Verify: auto
-- [ ] 2.2 Resolver and renderer use map presets (`obsidian/styleOverrides.ts`, `ui/featureRenderer.ts`, `styles.css`)
+- [x] 2.2 Resolver and renderer use map presets (`obsidian/styleOverrides.ts`, `ui/featureRenderer.ts`, `styles.css`)
   - Depends: 1.3
   - Spec: plugin-settings "Style resolution order"; map-file "Feature model"; pin-presets "Set a pin's preset in the form" (missing preset)
   - Accept: `createStyleResolver` passes the current map's preset lookup to `resolveStyle`, so a preset edit redraws every pin that uses it; a pin with an unknown preset id draws with its own style and the defaults and shows no error; the renderer is still re-rendered from the model only; tests cover a preset edit and a missing preset

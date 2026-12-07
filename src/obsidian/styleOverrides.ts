@@ -13,8 +13,9 @@
  */
 import type { App, EventRef, TFile } from "obsidian";
 import { collectLinks, splitLinktext, type LinkResolver } from "../core/links";
+import { presetStyleLookup } from "../core/presets";
 import type { Feature, MapDocument } from "../core/schema";
-import { DEFAULT_STYLES, resolveStyle, type Frontmatter, type ResolvedStyle, type StyleDefaults } from "../core/style";
+import { DEFAULT_STYLES, resolveStyle, type Frontmatter, type PresetLookup, type ResolvedStyle, type StyleDefaults } from "../core/style";
 import type { RenderView } from "../ui/featureRenderer";
 import { toOverrideConfig, type MythicalMapsSettings } from "./settings";
 
@@ -51,13 +52,15 @@ export function styleDefaults(settings: MythicalMapsSettings): StyleDefaults {
 
 /**
  * The renderer's `resolveStyle` for one map: settings defaults, then the
- * feature's stored style, then (linked pins only, when enabled and
- * configured) valid values from the linked note's frontmatter.
+ * feature's stored style, then (pins only) the style of the preset in `presets`
+ * (the map's own), then (linked pins only, when enabled and configured) valid
+ * values from the linked note's frontmatter.
  */
 export function createStyleResolver(
   settings: MythicalMapsSettings,
   reader: FrontmatterReader,
   mapPath: string,
+  presets?: PresetLookup,
 ): (feature: Feature) => ResolvedStyle {
   const defaults = styleDefaults(settings);
   const overrides = toOverrideConfig(settings);
@@ -66,7 +69,7 @@ export function createStyleResolver(
   return (feature) => {
     const linked = active && feature.type === "pin" && typeof feature.link === "string" ? feature.link : null;
     const frontmatter = linked === null ? undefined : reader.read(linked, mapPath);
-    return resolveStyle(feature, defaults, overrides, frontmatter);
+    return resolveStyle(feature, defaults, overrides, frontmatter, presets);
   };
 }
 
@@ -87,7 +90,7 @@ export interface StyledMapView {
 
 export interface StyleOverrides {
   /** The `RenderView` a map view passes to its renderer. */
-  viewFor(mapPath: string): RenderView;
+  viewFor(mapPath: string, map?: MapDocument): RenderView;
   /** Re-render every open map view (after a settings change). */
   refreshAll(): void;
   /** Handle a metadata cache change: re-render the views with a pin linked to `file`. Exposed for tests. */
@@ -112,7 +115,7 @@ export function registerStyleOverrides(
   const resolver = obsidianLinkResolver(app);
 
   const controller: StyleOverrides = {
-    viewFor: (mapPath) => ({ resolveStyle: createStyleResolver(getSettings(), reader, mapPath) }),
+    viewFor: (mapPath, map) => ({ resolveStyle: createStyleResolver(getSettings(), reader, mapPath, map ? presetStyleLookup(map) : undefined) }),
     refreshAll() {
       for (const view of openViews()) view.refreshStyles();
     },
