@@ -104,7 +104,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
   - Spec: pin-presets "Update from library", "Save to library"
   - Accept: a row with status `differs` shows a badge, **Update** (opens a modal with both styles side by side and Update or Keep; Update runs the `updateFromLibrary` op) and **Save to library**; `missing` shows "Not in library" and offers no Update; **Update all** asks once with the names and applies one `batch`; the panel header shows the count of differing presets with no popup or notice and updates when the library or the map changes; saving to the library edits settings only and is allowed while locked; tests cover the badge, Update, Keep, both-sides-changed display, missing, Update all in one undo step, push to an existing and a new entry, and the count
   - Verify: auto
-- [ ] 3.6 Test vault fixtures for presets
+- [x] 3.6 Test vault fixtures for presets
   - Depends: 1.2
   - Spec: all three specs (fixtures for the manual check)
   - Accept: `test-vault/Maps/` gains `presets.map` (v2, three presets, 12 pins using them, one pin with its own colour, one pin with a dangling `preset`, one preset whose `from` has a differing library entry, one whose `from` has no library entry); `v1-for-migration.map` (v1, with pins, no presets); a note `test-vault/Presets.md` listing the library values to enter in the settings tab; a script or notes step that writes a matching `presetLibrary` into the test vault's plugin `data.json` is optional; a test parses every new fixture and checks the expected counts

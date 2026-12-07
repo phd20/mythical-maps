@@ -27,6 +27,9 @@ To reload after each rebuild without restarting Obsidian, install the Hot-Reload
 | `Maps/broken-links.map` | Pins linking to notes that do not exist (plus one that resolves) |
 | `Maps/headings.map` | Pins linking to headings of `Places/Harbour Town.md`: two that resolve, one missing, one unlinked |
 | `Maps/missing-image.map` | `image.path` points to a file that does not exist |
+| `Maps/presets.map` | Version 2, for the pin presets check: three map presets (Town differs from its library entry, Dungeon matches it, Camp has none), 12 pins that use them (one with its own colour), and one pin that names a preset the map does not have |
+| `Maps/v1-for-migration.map` | Version 1, no presets, three pins: opens as is, and the first edit saves it as version 2 (copy it first; the manual check changes it) |
+| `Presets.md` | The library values for the presets check, and the steps that load them |
 | `Places/Westmarch.md` | Has a `maps:` list linking two maps (drill-down) |
 | `Places/Rusty Flagon.md` | Plain linked note |
 | `Places/Harbour Town.md` | Nested and repeated headings, a heading with a colon and a block id |

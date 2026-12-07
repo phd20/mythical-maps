@@ -7,6 +7,10 @@ import { inflateSync } from "node:zlib";
 import { crc32, FIXTURES, generateFixtureImages } from "../scripts/make-fixture-images.mjs";
 import { migrate } from "../src/core/parse";
 import { validateMap } from "../src/core/schema";
+import { libraryStatus, type LibraryPreset } from "../src/core/presetLibrary";
+import { presetUsage } from "../src/core/presets";
+import { TEST_LIBRARY, withTestLibrary } from "../scripts/seed-test-library.mjs";
+import { mergeSettings } from "../src/obsidian/settings";
 
 const MAPS_DIR = fileURLToPath(new URL("../test-vault/Maps/", import.meta.url));
 const ID_RE = /^[a-z][0-9a-z]{7}$/;
@@ -83,6 +87,8 @@ const EXPECTED: Record<string, { type: string | undefined; version: number } | "
   "broken-links.map": { type: "mythical-map", version: 1 },
   "headings.map": { type: "mythical-map", version: 1 },
   "missing-image.map": { type: "mythical-map", version: 1 },
+  "presets.map": { type: "mythical-map", version: 2 },
+  "v1-for-migration.map": { type: "mythical-map", version: 1 },
   "future-version.map": { type: "mythical-map", version: 99 },
   "not-mythical.map": { type: undefined, version: 1 },
   "invalid-json.map": "invalid-json",
@@ -139,7 +145,7 @@ describe(".map fixtures", () => {
     });
   }
 
-  for (const name of ["all-types.map", "big-8k.map", "broken-links.map", "missing-image.map", "future-version.map"]) {
+  for (const name of ["all-types.map", "big-8k.map", "broken-links.map", "missing-image.map", "future-version.map", "presets.map", "v1-for-migration.map"]) {
     it(`${name} has well-formed ids, parents, ranks and in-image positions`, () => {
       const map = load(name);
       const ids = new Set<string>();
@@ -201,7 +207,7 @@ describe(".map fixtures", () => {
 
 describe("fixtures against the current schema (after migration)", () => {
   const dir = new URL("../test-vault/Maps/", import.meta.url);
-  for (const name of ["all-types.map", "big-8k.map", "broken-links.map", "missing-image.map"]) {
+  for (const name of ["all-types.map", "big-8k.map", "broken-links.map", "missing-image.map", "presets.map", "v1-for-migration.map"]) {
     it(`${name} validates`, () => {
       const result = validateMap(migrate(JSON.parse(readFileSync(new URL(name, dir), "utf8")) as Record<string, unknown>));
       expect(result.ok ? [] : result.issues).toEqual([]);
@@ -212,4 +218,56 @@ describe("fixtures against the current schema (after migration)", () => {
       expect(validateMap(JSON.parse(readFileSync(new URL(name, dir), "utf8"))).ok).toBe(false);
     });
   }
+});
+
+describe("preset fixtures (bead 3.6)", () => {
+  const parse = (name: string) => {
+    const result = validateMap(migrate(JSON.parse(readFileSync(join(MAPS_DIR, name), "utf8")) as Record<string, unknown>));
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+    return result.map;
+  };
+
+  it("presets.map has three presets, 12 pins that use them, an own colour, and one dangling reference", () => {
+    const map = parse("presets.map");
+    expect(map.pinPresets?.map((p) => p.name)).toEqual(["Town", "Dungeon", "Camp"]);
+    const pins = map.features.filter((f) => f.type === "pin");
+    const using = pins.filter((p) => map.pinPresets?.some((preset) => preset.id === p.preset));
+    expect(using).toHaveLength(12);
+    expect(map.pinPresets?.map((p) => presetUsage(map, p.id))).toEqual([5, 4, 3]);
+    expect(using.filter((p) => p.style?.iconColor !== undefined)).toHaveLength(1);
+    const dangling = pins.filter((p) => p.preset !== undefined && !map.pinPresets?.some((preset) => preset.id === p.preset));
+    expect(dangling.map((p) => p.preset)).toEqual(["mgone001"]);
+  });
+
+  it("presets.map and the seeded library give one differing, one matching and one missing status", () => {
+    const map = parse("presets.map");
+    const library = withTestLibrary({}).presetLibrary as LibraryPreset[];
+    expect(map.pinPresets?.map((p) => libraryStatus(p, library))).toEqual(["differs", "same", "missing"]);
+    expect(library.map((p) => p.id)).toContain("libinn01"); // unused by the map: offered under Library
+  });
+
+  it("the seeded library is accepted by the settings loader as it is", () => {
+    const settings = mergeSettings({ presetLibrary: TEST_LIBRARY });
+    expect(settings.presetLibrary).toEqual(TEST_LIBRARY);
+  });
+
+  it("withTestLibrary keeps the other settings", () => {
+    expect(withTestLibrary({ mapsProperty: "atlas" })).toMatchObject({ mapsProperty: "atlas" });
+  });
+
+  it("v1-for-migration.map is version 1 with pins and no presets, and migrates to version 2", () => {
+    const raw = JSON.parse(readFileSync(join(MAPS_DIR, "v1-for-migration.map"), "utf8")) as { version: number; pinPresets?: unknown };
+    expect(raw.version).toBe(1);
+    expect(raw.pinPresets).toBeUndefined();
+    const map = parse("v1-for-migration.map");
+    expect(map.version).toBe(2);
+    expect(map.features.filter((f) => f.type === "pin")).toHaveLength(3);
+    expect(map.pinPresets).toBeUndefined();
+  });
+
+  it("Presets.md names every library id the script writes", () => {
+    const note = readFileSync(join(MAPS_DIR, "..", "Presets.md"), "utf8");
+    for (const preset of TEST_LIBRARY) expect(note).toContain(`\`${preset.id}\``);
+    expect(note).toContain("npm run fixtures:library");
+  });
 });
