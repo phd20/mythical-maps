@@ -1,7 +1,19 @@
 import { linkPatch, noteNameFromLinktext } from "./properties";
 import { describe, expect, it } from "vitest";
 import { update } from "./features";
-import { buildPatch, buildRangePatch, fieldsFor, fieldValue, rangeValue, validateField, validateRange } from "./properties";
+import {
+  buildPatch,
+  buildRangePatch,
+  fieldsFor,
+  fieldValue,
+  inheritedStyleValue,
+  presetOptions,
+  presetPatch,
+  presetValue,
+  rangeValue,
+  validateField,
+  validateRange,
+} from "./properties";
 import { FEATURE_TYPES, validateMap, type Feature, type MapDocument } from "./schema";
 
 const spec = (type: Feature["type"], key: string) => {
@@ -153,5 +165,56 @@ describe("linkPatch", () => {
     expect(linkPatch(pin("Keep"), "Inn")).toEqual({ link: "Inn" });
     expect(linkPatch(pin(), null)).toEqual({ link: undefined });
     expect(linkPatch(pin(), "#Heading")).toEqual({ link: "#Heading" });
+  });
+});
+
+describe("pin preset field (spec pin-presets \"Set a pin's preset in the form\")", () => {
+  const TOWN = { id: "k3f9a2xq", name: "Town", style: { iconGlyph: "castle", iconColor: "#C0392B" } };
+  const withPresets = (...features: unknown[]): MapDocument => ({ ...doc(features), pinPresets: [TOWN, { id: "p81mz0cd", name: "Camp" }] }) as MapDocument;
+  const pinWith = (extra: Record<string, unknown> = {}) => ({ ...pin, ...extra }) as Feature;
+
+  it("offers None and the map's presets in order", () => {
+    expect(presetOptions(withPresets(pin), pinWith())).toEqual([
+      { value: "", label: "None" },
+      { value: "k3f9a2xq", label: "Town" },
+      { value: "p81mz0cd", label: "Camp" },
+    ]);
+    expect(presetOptions(null, pinWith())).toEqual([{ value: "", label: "None" }]);
+  });
+
+  it("keeps a reference to a missing preset as an option, so it stays selected", () => {
+    const options = presetOptions(withPresets(pin), pinWith({ preset: "gone0000" }));
+    expect(options.at(-1)).toEqual({ value: "gone0000", label: "Missing preset (gone0000)" });
+    expect(options).toHaveLength(4);
+    expect(presetValue(pinWith({ preset: "gone0000" }))).toBe("gone0000");
+  });
+
+  it("adds no missing option for a preset the map has, or for a pin with none", () => {
+    expect(presetOptions(withPresets(pin), pinWith({ preset: "k3f9a2xq" }))).toHaveLength(3);
+    expect(presetValue(pinWith())).toBe("");
+  });
+
+  it("patches only the reference: set, and clear with undefined; style is not in the patch", () => {
+    expect(presetPatch("k3f9a2xq")).toEqual({ preset: "k3f9a2xq" });
+    expect(presetPatch("")).toEqual({ preset: undefined });
+    expect(Object.keys(presetPatch("k3f9a2xq"))).toEqual(["preset"]);
+    const set = update(withPresets(pin), "pinaaaaa", presetPatch("k3f9a2xq"));
+    expect(set.ok && set.map.features[0]).toMatchObject({ preset: "k3f9a2xq", style: { iconColor: "#112233" } });
+    if (!set.ok) throw new Error(set.error);
+    const cleared = update(set.map, "pinaaaaa", presetPatch(""));
+    expect(cleared.ok && cleared.map.features[0]).not.toHaveProperty("preset");
+  });
+
+  it("shows what a blank field falls back to: the preset's value, else the default", () => {
+    const m = withPresets(pin);
+    const inPreset = pinWith({ preset: "k3f9a2xq", style: undefined });
+    expect(inheritedStyleValue(m, inPreset, "iconColor")).toBe("#C0392B");
+    expect(inheritedStyleValue(m, inPreset, "iconGlyph")).toBe("castle");
+    expect(inheritedStyleValue(m, inPreset, "iconShape")).toBe("pin");
+    expect(inheritedStyleValue(m, pinWith({ preset: "p81mz0cd" }), "iconColor")).toBe("#A7A7A7");
+    expect(inheritedStyleValue(m, pinWith({ preset: "gone0000" }), "iconColor")).toBe("#A7A7A7");
+    expect(inheritedStyleValue(m, pinWith(), "iconGlyph")).toBe("map-pin");
+    expect(inheritedStyleValue(null, inPreset, "iconColor")).toBe("#A7A7A7");
+    expect(inheritedStyleValue(m, pinWith(), "nothing")).toBe("");
   });
 });

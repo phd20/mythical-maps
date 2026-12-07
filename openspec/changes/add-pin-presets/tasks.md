@@ -84,7 +84,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
   - Spec: pin-presets "Choose a preset when placing pins"
   - Accept: in Pin mode the toolbar shows a dropdown with "No preset", this map's presets in order, then a "Library" group of library presets not yet used by the map (a library preset whose id is the `from` of a map preset is hidden); the choice is view state only, defaults to none, is not saved, and falls back to none if its preset is deleted; picking writes nothing; a click, Shift-click and "Add pin here" place the pin with the choice through `MapDocument.apply()` (one undo step, including a library preset's copy); the dropdown is usable while locked but placement is refused as it is today; tests cover each scenario in the requirement
   - Verify: auto
-- [ ] 3.2 Properties form: Preset field (`core/properties.ts`, `ui/propertiesForm.ts`)
+- [x] 3.2 Properties form: Preset field (`core/properties.ts`, `ui/propertiesForm.ts`)
   - Depends: 1.5, 2.2
   - Spec: pin-presets "Set a pin's preset in the form"
   - Accept: a pin's form has a Preset dropdown (None, the map's presets, and "Missing preset (id)" when the reference is dangling) that sets or clears `preset` with an `update` op and does not touch `style`; the glyph, colour, shape and size placeholders and the swatch show the preset's value, else the default; the control is disabled with a reason while locked; one undo step per change; tests cover apply, clear, placeholder, missing preset and lock

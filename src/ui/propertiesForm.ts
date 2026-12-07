@@ -21,7 +21,12 @@ import {
   buildRangePatch,
   fieldsFor,
   fieldValue,
+  inheritedStyleValue,
   linkPatch,
+  PRESET_KEY,
+  presetOptions,
+  presetPatch,
+  presetValue,
   rangeValue,
   validateField,
   validateRange,
@@ -29,7 +34,7 @@ import {
   type RawValue,
 } from "../core/properties";
 import type { Feature, MapDocument } from "../core/schema";
-import { DEFAULT_STYLES, isValidHexColor } from "../core/style";
+import { isValidHexColor } from "../core/style";
 import type { EditOp } from "../obsidian/mapView";
 
 export interface PropertiesFormHost {
@@ -51,6 +56,7 @@ export const PROPERTIES_TITLE = "Properties";
 export const RANGE_LABEL = "Visible between zoom";
 export const RANGE_KEY = "visibilityRange";
 export const CHOOSE_LINK_LABEL = "Choose…";
+export const PRESET_LABEL = "Preset";
 export const DEFAULT_OPTION_LABEL = "Default";
 
 interface Control {
@@ -132,7 +138,10 @@ export class PropertiesForm {
     this.focusedInput = null;
     this.dispose();
     this.bodyEl.empty();
-    for (const spec of fieldsFor(feature.type)) this.buildField(spec, feature);
+    for (const spec of fieldsFor(feature.type)) {
+      this.buildField(spec, feature);
+      if (spec.key === "link" && feature.type === "pin") this.buildPreset(feature);
+    }
     this.buildRange();
     this.syncAll(feature);
   }
@@ -163,9 +172,12 @@ export class PropertiesForm {
     const { row, errorEl, field } = this.row(spec.label);
     row.setAttribute("data-field", spec.key);
     let input: HTMLInputElement | HTMLSelectElement;
+    let textInput: HTMLInputElement | null = null;
+    let defaultOption: HTMLElement | null = null;
     if (spec.kind === "enum") {
       const select = field.createEl("select", { cls: "dropdown mythical-map-props-input" });
-      select.createEl("option", { text: this.defaultLabel(spec, feature) }).value = "";
+      defaultOption = select.createEl("option", { text: this.defaultLabel(spec, feature) });
+      (defaultOption as HTMLOptionElement).value = "";
       for (const option of spec.options ?? []) select.createEl("option", { text: option }).value = option;
       input = select;
     } else if (spec.kind === "boolean") {
@@ -178,6 +190,7 @@ export class PropertiesForm {
       const placeholder = this.defaultPlaceholder(spec, feature);
       if (placeholder !== "") text.placeholder = placeholder;
       input = text;
+      textInput = text;
     }
     input.setAttribute("data-field-input", spec.key);
     const chooseLink = spec.key === "link" ? this.host.chooseLink?.bind(this.host) : undefined;
@@ -185,9 +198,9 @@ export class PropertiesForm {
 
     const swatch = spec.kind === "color" ? this.buildSwatch(field, spec) : null;
     /** Show the colour `text` stands for; blank is the default, anything invalid leaves the swatch alone. */
-    const paint = (text: string) => {
+    const paint = (text: string, f: Feature = feature) => {
       if (!swatch) return;
-      const color = text.trim() === "" ? this.defaultPlaceholder(spec, feature) : text.trim();
+      const color = text.trim() === "" ? this.defaultPlaceholder(spec, f) : text.trim();
       if (isValidHexColor(color)) swatch.value = color.toLowerCase();
     };
 
@@ -200,7 +213,10 @@ export class PropertiesForm {
         const value = fieldValue(f, spec);
         if (spec.kind === "boolean") (input as HTMLInputElement).checked = value === true;
         else input.value = String(value);
-        paint(String(value));
+        // What a blank field falls back to can change with the pin's preset.
+        if (textInput) textInput.placeholder = this.defaultPlaceholder(spec, f);
+        if (defaultOption) defaultOption.setText(this.defaultLabel(spec, f));
+        paint(String(value), f);
       },
     };
     this.controls.push(control);
@@ -249,6 +265,30 @@ export class PropertiesForm {
     });
     input.addEventListener("keydown", (evt) => {
       if ((evt as KeyboardEvent).key === "Escape" && spec.kind !== "boolean" && spec.kind !== "enum") this.revert(control);
+    });
+  }
+
+  /** The pin's Preset dropdown: None, the map's presets, and a missing reference kept as it is. Choosing sets or clears `preset` only. */
+  private buildPreset(feature: Feature): void {
+    const { row, errorEl, field } = this.row(PRESET_LABEL);
+    row.setAttribute("data-field", PRESET_KEY);
+    const select = field.createEl("select", { cls: "dropdown mythical-map-props-input" });
+    select.setAttribute("data-field-input", PRESET_KEY);
+    const fill = (f: Feature): void => {
+      select.empty();
+      for (const option of presetOptions(this.map, f)) select.createEl("option", { text: option.label }).value = option.value;
+      select.value = presetValue(f);
+    };
+    const control: Control = { key: PRESET_KEY, inputs: [select], errorEl, hasError: false, sync: fill };
+    this.controls.push(control);
+    this.trackFocus(select);
+    fill(feature);
+    select.addEventListener("change", () => {
+      const current = this.current();
+      if (!current) return;
+      this.clearError(control);
+      if (select.value === presetValue(current)) return;
+      this.applyEdit(current.id, presetPatch(select.value), control);
     });
   }
 
@@ -317,9 +357,8 @@ export class PropertiesForm {
     if (spec.key === "link") return "Note name or path";
     if (spec.key === "name") return "Untitled";
     if (spec.scope !== "style") return "";
-    const defaults = DEFAULT_STYLES[feature.type] as Record<string, unknown>;
-    const value = defaults[spec.key];
-    return value === undefined ? "" : String(value);
+    // A pin's blank field shows the value its preset gives it, else the plugin default.
+    return inheritedStyleValue(this.map, feature, spec.key);
   }
 
   private defaultLabel(spec: FieldSpec, feature: Feature): string {
