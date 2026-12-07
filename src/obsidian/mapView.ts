@@ -81,7 +81,7 @@ import {
   type WorkspaceLeaf,
 } from "obsidian";
 import { createFeatureOp, createShapeOp, type CreatableKind, type DrawableKind, type LatLngLike } from "../core/create";
-import { normalizeChoice, placementChoices, type LibraryPreset, type PresetChoice } from "../core/presetLibrary";
+import { normalizeChoice, placementChoices, planSavePinPreset, type LibraryPreset, type PresetChoice, type SaveScope } from "../core/presetLibrary";
 import { descendantCount, featureCenter } from "../core/features";
 import { LOCKED_ERROR, MapStore, type ApplyResult, type Op } from "../core/document";
 import { parseMap, type ParseResult } from "../core/parse";
@@ -325,6 +325,27 @@ export class MapView extends TextFileView {
 
   private library(): readonly LibraryPreset[] {
     return this.presetLibrary?.() ?? [];
+  }
+
+  /** Stores a changed library in the settings; set by the plugin. Null: the library cannot change. */
+  saveLibrary: ((library: LibraryPreset[]) => void) | null = null;
+
+  /**
+   * "Save as preset" for a pin. The map edit runs first; the library changes
+   * only when it works, so a refusal (such as a locked map) changes neither.
+   */
+  savePinAsPreset(pinId: string, name: string, scope: SaveScope): { ok: true } | { ok: false; error: string } {
+    const store = this.store;
+    if (!store) return { ok: false, error: "No map is open" };
+    const plan = planSavePinPreset(store.map, this.library(), pinId, name, scope);
+    if (!plan.ok) return plan;
+    if (plan.library && !this.saveLibrary) return { ok: false, error: "The library cannot be changed here." };
+    if (plan.op) {
+      const result = this.edit(plan.op);
+      if (!result.ok) return { ok: false, error: result.error === LOCKED_ERROR ? LOCKED_NOTICE : result.error };
+    }
+    if (plan.library) this.saveLibrary?.(plan.library);
+    return { ok: true };
   }
 
   /** The preset choice for new pins, checked against the map and the library (an invalid one falls back to none). */

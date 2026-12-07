@@ -11,6 +11,8 @@ import {
   presetPatch,
   presetValue,
   rangeValue,
+  SAVE_PRESET_NOTHING,
+  savePresetBlocker,
   validateField,
   validateRange,
 } from "./properties";
@@ -216,5 +218,18 @@ describe("pin preset field (spec pin-presets \"Set a pin's preset in the form\")
     expect(inheritedStyleValue(m, pinWith(), "iconGlyph")).toBe("map-pin");
     expect(inheritedStyleValue(null, inPreset, "iconColor")).toBe("#A7A7A7");
     expect(inheritedStyleValue(m, pinWith(), "nothing")).toBe("");
+  });
+});
+
+describe("savePresetBlocker", () => {
+  it("is null for a pin with a stored style or a preset", () => {
+    expect(savePresetBlocker({ ...pin, style: { iconGlyph: "skull" } } as Feature)).toBeNull();
+    expect(savePresetBlocker({ ...pin, style: undefined, preset: "k3f9a2xq" } as Feature)).toBeNull();
+  });
+
+  it("gives a reason for a pin with neither, with an empty style, and for a non-pin", () => {
+    expect(savePresetBlocker({ ...pin, style: undefined } as Feature)).toBe(SAVE_PRESET_NOTHING);
+    expect(savePresetBlocker({ ...pin, style: {} } as Feature)).toBe(SAVE_PRESET_NOTHING);
+    expect(savePresetBlocker({ id: "reg00001", type: "region", rank: "a0", polygon: [] } as unknown as Feature)).toMatch(/Only a pin/);
   });
 });

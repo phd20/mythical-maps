@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { MockElement } from "./mocks/obsidian";
 import { MapStore, type ApplyResult } from "../src/core/document";
 import type { Feature, MapDocument } from "../src/core/schema";
-import { PropertiesForm, type PropertiesFormHost } from "../src/ui/propertiesForm";
+import { PropertiesForm, SAVE_PRESET_LABEL, type PropertiesFormHost } from "../src/ui/propertiesForm";
 import type { EditOp } from "../src/obsidian/mapView";
 
 // The shared mock element is minimal; add the few DOM members the form touches.
@@ -26,6 +26,7 @@ function setup(
   selected: string | null = "pinaaaaa",
   chooseLink?: PropertiesFormHost["chooseLink"],
   suggestIcons?: PropertiesFormHost["suggestIcons"],
+  savePreset?: PropertiesFormHost["savePreset"],
 ) {
   const store = new MapStore(doc(features));
   const ops: EditOp[] = [];
@@ -37,6 +38,7 @@ function setup(
     },
     chooseLink,
     suggestIcons,
+    savePreset,
   });
   store.subscribe((map) => form.update(map));
   form.update(store.map);
@@ -427,5 +429,39 @@ describe("PropertiesForm preset field (spec pin-presets \"Set a pin's preset in 
     expect(t.stored()).toMatchObject({ preset: "k3f9a2xq" });
     expect(t.error("preset")).not.toBe("");
     expect(t.input("preset").value).toBe("k3f9a2xq");
+  });
+});
+
+describe("PropertiesForm Save as preset button (spec pin-presets \"Save a pin's style as a preset\")", () => {
+  const button = (t: ReturnType<typeof setup>) =>
+    t.root.findAll((e) => e.tag === "button" && e.text === SAVE_PRESET_LABEL)[0] as (MockElement & { disabled: boolean }) | undefined;
+
+  it("has no button without a host that can save", () => {
+    expect(button(setup([pin("pinaaaaa")]))).toBeUndefined();
+  });
+
+  it("asks the host to save the selected pin when clicked", () => {
+    const asked: string[] = [];
+    const t = setup([pin("pinaaaaa")], "pinaaaaa", undefined, undefined, (id) => asked.push(id));
+    expect(button(t)?.disabled).toBe(false);
+    t.fire(button(t)!, "click");
+    expect(asked).toEqual(["pinaaaaa"]);
+  });
+
+  it("is disabled with a reason for a pin with no style and no preset, and does nothing when clicked", () => {
+    const asked: string[] = [];
+    const t = setup([pin("pinaaaaa", { style: undefined })], "pinaaaaa", undefined, undefined, (id) => asked.push(id));
+    expect(button(t)?.disabled).toBe(true);
+    expect(button(t)?.attributes.title).toMatch(/no style or preset/);
+    t.fire(button(t)!, "click");
+    expect(asked).toEqual([]);
+  });
+
+  it("is enabled for a pin that only has a preset, and follows model changes", () => {
+    const t = setup([pin("pinaaaaa", { style: undefined })], "pinaaaaa", undefined, undefined, () => {});
+    expect(button(t)?.disabled).toBe(true);
+    t.enter("iconColor", "#445566");
+    expect(button(t)?.disabled).toBe(false);
+    expect(button(t)?.attributes.title).toBeUndefined();
   });
 });

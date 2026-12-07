@@ -357,6 +357,9 @@ export class MockElement {
     else this.classes.delete(cls);
   }
   attributes: Record<string, string> = {};
+  removeAttribute(name: string): void {
+    delete this.attributes[name];
+  }
   setAttribute(name: string, value: string): void {
     this.attributes[name] = value;
   }

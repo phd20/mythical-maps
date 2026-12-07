@@ -218,3 +218,64 @@ describe("preset dropdown in the toolbar (spec pin-presets \"Choose a preset whe
     expect(select().value).toBe("map:k3f9a2xq");
   });
 });
+
+describe("MapView.savePinAsPreset (spec pin-presets \"Save a pin's style as a preset\")", () => {
+  function withPin() {
+    const h = open();
+    const saved: LibraryPreset[][] = [];
+    h.view.saveLibrary = (lib) => saved.push(lib);
+    const added = h.view.edit({ type: "insert", feature: { type: "pin", pos: [3, 4], style: { iconGlyph: "skull", iconColor: "#111111" } } } as never);
+    if (!added.ok || !added.id) throw new Error("no pin");
+    return { ...h, saved, id: added.id };
+  }
+
+  it("scope map: edits the map in one undo step and leaves the library alone", () => {
+    const { view, id, saved } = withPin();
+    const store = view.mapStore!;
+    const before = store.map;
+    expect(view.savePinAsPreset(id, "Dungeon", "map")).toEqual({ ok: true });
+    expect(store.map.pinPresets).toHaveLength(1);
+    expect(store.map.features.find((f) => f.id === id)).toMatchObject({ preset: store.map.pinPresets?.[0]?.id });
+    expect(saved).toEqual([]);
+    expect(view.undo()).toBe(true);
+    expect(store.map).toEqual(before);
+  });
+
+  it("scope library: changes the library and writes no map edit", () => {
+    const { view, id, saved } = withPin();
+    const store = view.mapStore!;
+    const before = store.map;
+    expect(view.savePinAsPreset(id, "Dungeon", "library")).toEqual({ ok: true });
+    expect(store.map).toBe(before);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.at(-1)).toMatchObject({ name: "Dungeon", style: { iconGlyph: "skull", iconColor: "#111111" } });
+  });
+
+  it("scope both: the map preset comes from the new library entry", () => {
+    const { view, id, saved } = withPin();
+    expect(view.savePinAsPreset(id, "Camp", "both")).toEqual({ ok: true });
+    expect(view.mapStore!.map.pinPresets?.[0]?.from).toBe(saved[0]?.at(-1)?.id);
+  });
+
+  it("while locked: a map scope changes nothing and says why; the library scope still works", () => {
+    const { view, id, saved, notices } = withPin();
+    view.setLocked(true);
+    const before = view.mapStore!.map;
+    for (const scope of ["map", "both"] as const) {
+      const result = view.savePinAsPreset(id, "Dungeon", scope);
+      expect(result).toEqual({ ok: false, error: LOCKED_NOTICE });
+    }
+    expect(view.mapStore!.map).toBe(before);
+    expect(saved).toEqual([]);
+    expect(notices.at(-1)).toBe(LOCKED_NOTICE);
+    expect(view.savePinAsPreset(id, "Dungeon", "library")).toEqual({ ok: true });
+    expect(saved).toHaveLength(1);
+  });
+
+  it("refuses an empty name and an unknown pin", () => {
+    const { view, id, saved } = withPin();
+    expect(view.savePinAsPreset(id, " ", "map").ok).toBe(false);
+    expect(view.savePinAsPreset("nope0000", "A", "library").ok).toBe(false);
+    expect(saved).toEqual([]);
+  });
+});

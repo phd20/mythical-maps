@@ -282,3 +282,12 @@ export function inheritedStyleValue(map: MapDocument | null, feature: Feature, k
   const value = (DEFAULT_STYLES[feature.type] as Record<string, unknown>)[key];
   return value === undefined ? "" : String(value);
 }
+
+export const SAVE_PRESET_NOTHING = "This pin has no style or preset to save.";
+
+/** Why "Save as preset" is not available for a feature, or null when it is. */
+export function savePresetBlocker(feature: Feature): string | null {
+  if (feature.type !== "pin") return "Only a pin can be saved as a preset.";
+  const hasStyle = feature.style !== undefined && Object.values(feature.style).some((v) => v !== undefined);
+  return hasStyle || feature.preset !== undefined ? null : SAVE_PRESET_NOTHING;
+}

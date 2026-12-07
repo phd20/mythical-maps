@@ -14,7 +14,7 @@
 import { z } from "zod";
 import type { Op, StepOp } from "./document";
 import { newId } from "./ids";
-import { normalizeStyle } from "./presets";
+import { normalizeStyle, pinStyleToSave, savePinAsPreset } from "./presets";
 import { FEATURE_ID_PATTERN, pinStyleSchema, type MapDocument, type PinPreset, type PinStyle } from "./schema";
 
 /** A library preset: a template, with a style that may hold any subset of the pin style fields. */
@@ -185,4 +185,34 @@ export function seedPresets(library: readonly LibraryPreset[]): PinPreset[] {
     const style = normalizeStyle(original.style);
     return { id, name: original.name, from: original.id, ...(style ? { style } : {}) };
   });
+}
+
+/** Where "Save as preset" puts the new preset. */
+export type SaveScope = "map" | "library" | "both";
+
+export const NAME_REQUIRED = "Enter a name for the preset.";
+
+/** What to do for a save: an edit op for the map (none for scope "library") and the new library (none for scope "map"). */
+export type SavePlan = { ok: true; op?: Exclude<Op, { type: "replace" }>; library?: LibraryPreset[] } | { ok: false; error: string };
+
+/**
+ * Plan "Save as preset" for a pin (spec pin-presets "Save a pin's style as a
+ * preset"). Nothing is changed: the caller applies `op` to the map, and stores
+ * `library` in the settings only after the map edit succeeds. Scope "both"
+ * adds the library entry first and sets `from` on the map preset.
+ */
+export function planSavePinPreset(map: MapDocument, library: readonly LibraryPreset[], pinId: string, name: string, scope: SaveScope): SavePlan {
+  const trimmed = name.trim();
+  if (trimmed === "") return { ok: false, error: NAME_REQUIRED };
+  if (scope === "map") {
+    const saved = savePinAsPreset(map, pinId, trimmed);
+    return saved.ok ? { ok: true, op: saved.op } : saved;
+  }
+  const style = pinStyleToSave(map, pinId);
+  if (!style.ok) return style;
+  const added = addLibraryPreset(library, { name: trimmed, style: style.style });
+  if (!added.ok) return added;
+  if (scope === "library") return { ok: true, library: added.library };
+  const saved = savePinAsPreset(map, pinId, trimmed, added.id);
+  return saved.ok ? { ok: true, op: saved.op, library: added.library } : saved;
 }

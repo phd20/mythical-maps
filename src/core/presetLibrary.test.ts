@@ -5,7 +5,9 @@ import {
   differingPresets,
   libraryPresetSchema,
   libraryStatus,
+  NAME_REQUIRED,
   normalizeChoice,
+  planSavePinPreset,
   placementChoices,
   sameStyle,
   saveToLibrary,
@@ -231,5 +233,64 @@ describe("placementChoices and normalizeChoice", () => {
     expect(normalizeChoice(map([MAP_TOWN]), LIBRARY, { source: "library", id: "lib00001" })).toEqual({ source: "map", id: MAP_TOWN.id });
     // The copy survives the library entry being deleted.
     expect(normalizeChoice(map([MAP_TOWN]), [], { source: "library", id: "lib00001" })).toEqual({ source: "map", id: MAP_TOWN.id });
+  });
+});
+
+describe("planSavePinPreset (spec pin-presets \"Save a pin's style as a preset\")", () => {
+  const pinMap = (pin: Record<string, unknown>, presets?: PinPreset[]): MapDocument => ({
+    ...map(presets),
+    features: [{ id: "p0000001", type: "pin", rank: "a0", pos: [0, 0], ...pin } as never],
+  });
+  const styled = pinMap({ style: { iconGlyph: "skull", iconColor: "#111111" } });
+  const run = (m: MapDocument, scope: "map" | "library" | "both", name = "Dungeon") => planSavePinPreset(m, LIBRARY, "p0000001", name, scope);
+
+  it("map: one batch op, no library change; the pin keeps its look", () => {
+    const plan = run(styled, "map");
+    if (!plan.ok) throw new Error(plan.error);
+    expect(plan.library).toBeUndefined();
+    const store = new MapStore(styled);
+    expect(store.apply(plan.op!).ok).toBe(true);
+    expect(store.map.pinPresets?.[0]).toMatchObject({ name: "Dungeon", style: { iconGlyph: "skull", iconColor: "#111111" } });
+    expect(store.map.pinPresets?.[0]).not.toHaveProperty("from");
+    expect(store.map.features[0]).not.toHaveProperty("style");
+  });
+
+  it("library: adds an entry with the pin's style and plans no map edit", () => {
+    const plan = run(styled, "library");
+    if (!plan.ok) throw new Error(plan.error);
+    expect(plan.op).toBeUndefined();
+    expect(plan.library).toHaveLength(3);
+    expect(plan.library?.at(-1)).toMatchObject({ name: "Dungeon", style: { iconGlyph: "skull", iconColor: "#111111" } });
+    expect(LIBRARY).toHaveLength(2);
+  });
+
+  it("both: the map preset's from is the new library id", () => {
+    const plan = run(styled, "both", "Camp");
+    if (!plan.ok) throw new Error(plan.error);
+    const entry = plan.library?.at(-1);
+    expect(entry?.name).toBe("Camp");
+    const store = new MapStore(styled);
+    store.apply(plan.op!);
+    expect(store.map.pinPresets?.[0]?.from).toBe(entry?.id);
+    expect(store.map.pinPresets?.[0]?.name).toBe("Camp");
+  });
+
+  it("lays the pin's style over its preset's style for the library too", () => {
+    const m = pinMap({ preset: "k3f9a2xq", style: { iconColor: "#222222" } }, [MAP_TOWN]);
+    const plan = run(m, "library");
+    expect(plan.ok && plan.library?.at(-1)?.style).toEqual({ iconGlyph: "castle", iconColor: "#222222" });
+  });
+
+  it("trims the name and refuses an empty one for every scope", () => {
+    const plan = run(styled, "library", "  Keep  ");
+    expect(plan.ok && plan.library?.at(-1)?.name).toBe("Keep");
+    for (const scope of ["map", "library", "both"] as const) expect(run(styled, scope, "   ")).toEqual({ ok: false, error: NAME_REQUIRED });
+  });
+
+  it("refuses a pin with nothing to save for every scope", () => {
+    for (const scope of ["map", "library", "both"] as const) {
+      const plan = run(pinMap({}), scope);
+      expect(plan.ok ? "" : plan.error).toMatch(/no style/);
+    }
   });
 });

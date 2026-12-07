@@ -126,6 +126,21 @@ export function removePreset(map: MapDocument, id: string, mode: RemoveMode): Pr
   return { ok: true, map: { ...next, features } };
 }
 
+/**
+ * The style "Save as preset" stores for a pin: its own stored style laid over
+ * the style of its current preset (no defaults, no overrides). An error for a
+ * missing pin, a non-pin, and a pin with no stored style and no preset.
+ */
+export function pinStyleToSave(map: MapDocument, pinId: string): { ok: true; style: PinStyle } | { ok: false; error: string } {
+  const pin = getFeature(map, pinId);
+  if (!pin) return { ok: false, error: `feature "${pinId}" does not exist` };
+  if (pin.type !== "pin") return { ok: false, error: "only a pin can be saved as a preset" };
+  const own = normalizeStyle(pin.style);
+  if (own === undefined && pin.preset === undefined) return { ok: false, error: "the pin has no style to save" };
+  const current = pin.preset === undefined ? undefined : findPreset(map, pin.preset)?.style;
+  return { ok: true, style: { ...current, ...own } };
+}
+
 export type SavePinResult = { ok: true; presetId: string; op: Extract<StepOp, { type: "upsertPreset" }> | { type: "batch"; ops: StepOp[] } } | { ok: false; error: string };
 
 /**
@@ -138,13 +153,9 @@ export type SavePinResult = { ok: true; presetId: string; op: Extract<StepOp, { 
  * library id, for scope "both") is stored on the new preset.
  */
 export function savePinAsPreset(map: MapDocument, pinId: string, name: string, from?: string): SavePinResult {
-  const pin = getFeature(map, pinId);
-  if (!pin) return { ok: false, error: `feature "${pinId}" does not exist` };
-  if (pin.type !== "pin") return { ok: false, error: "only a pin can be saved as a preset" };
-  const own = normalizeStyle(pin.style);
-  if (own === undefined && pin.preset === undefined) return { ok: false, error: "the pin has no style to save" };
-  const current = pin.preset === undefined ? undefined : findPreset(map, pin.preset)?.style;
-  const added = addPreset(map, { name, ...(from !== undefined ? { from } : {}), style: { ...current, ...own } });
+  const saved = pinStyleToSave(map, pinId);
+  if (!saved.ok) return saved;
+  const added = addPreset(map, { name, ...(from !== undefined ? { from } : {}), style: saved.style });
   if (!added.ok) return added;
   return {
     ok: true,

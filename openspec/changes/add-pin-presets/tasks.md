@@ -89,7 +89,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
   - Spec: pin-presets "Set a pin's preset in the form"
   - Accept: a pin's form has a Preset dropdown (None, the map's presets, and "Missing preset (id)" when the reference is dangling) that sets or clears `preset` with an `update` op and does not touch `style`; the glyph, colour, shape and size placeholders and the swatch show the preset's value, else the default; the control is disabled with a reason while locked; one undo step per change; tests cover apply, clear, placeholder, missing preset and lock
   - Verify: auto
-- [ ] 3.3 Save as preset dialog (`obsidian/savePresetModal.ts`, `ui/propertiesForm.ts`)
+- [x] 3.3 Save as preset dialog (`obsidian/savePresetModal.ts`, `ui/propertiesForm.ts`)
   - Depends: 1.7, 2.1, 3.2
   - Spec: pin-presets "Save a pin's style as a preset"
   - Accept: a "Save as preset" button on a pin's form (disabled with a reason for a pin with no style and no preset, and while locked for the map scopes) opens a modal with a name and a scope (this map, the library, both); an empty name does not save and says a name is needed; "this map" runs `savePinAsPreset`; "library" adds a library entry and writes no map edit; "both" adds the library entry and sets `from` on the new map preset; tests cover each scope and the empty name

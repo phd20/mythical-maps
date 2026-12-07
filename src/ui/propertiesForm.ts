@@ -24,6 +24,7 @@ import {
   inheritedStyleValue,
   linkPatch,
   PRESET_KEY,
+  savePresetBlocker,
   presetOptions,
   presetPatch,
   presetValue,
@@ -50,6 +51,8 @@ export interface PropertiesFormHost {
    * name. Returns a function that closes the suggestions. Omitted: plain text.
    */
   suggestIcons?(input: HTMLInputElement, pick: (name: string) => void): () => void;
+  /** Open the "Save as preset" dialog for a pin. Omitted: no button. */
+  savePreset?(pinId: string): void;
 }
 
 export const PROPERTIES_TITLE = "Properties";
@@ -57,6 +60,7 @@ export const RANGE_LABEL = "Visible between zoom";
 export const RANGE_KEY = "visibilityRange";
 export const CHOOSE_LINK_LABEL = "Choose…";
 export const PRESET_LABEL = "Preset";
+export const SAVE_PRESET_LABEL = "Save as preset";
 export const DEFAULT_OPTION_LABEL = "Default";
 
 interface Control {
@@ -278,7 +282,21 @@ export class PropertiesForm {
       select.empty();
       for (const option of presetOptions(this.map, f)) select.createEl("option", { text: option.label }).value = option.value;
       select.value = presetValue(f);
+      syncSave(f);
     };
+    const save = this.host.savePreset ? field.createEl("button", { cls: "mythical-map-props-save-preset", text: SAVE_PRESET_LABEL }) : null;
+    const syncSave = (f: Feature): void => {
+      if (!save) return;
+      const reason = savePresetBlocker(f);
+      save.disabled = reason !== null;
+      // The reason shows on hover and is read aloud; it is empty when the button works.
+      if (reason === null) save.removeAttribute("title");
+      else save.setAttribute("title", reason);
+    };
+    save?.addEventListener("click", () => {
+      const current = this.current();
+      if (current && savePresetBlocker(current) === null) this.host.savePreset?.(current.id);
+    });
     const control: Control = { key: PRESET_KEY, inputs: [select], errorEl, hasError: false, sync: fill };
     this.controls.push(control);
     this.trackFocus(select);

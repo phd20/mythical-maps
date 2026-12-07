@@ -52,6 +52,10 @@ export default class MythicalMapsPlugin extends Plugin {
       view.panelHost = panel;
       view.styleSource = (mapPath, map) => this.styleOverrides.viewFor(mapPath, map);
       view.presetLibrary = () => this.settings.presetLibrary;
+      view.saveLibrary = (library) => {
+        this.settings.presetLibrary = library;
+        void this.saveSettings();
+      };
       return view;
     });
     this.registerExtensions([MAP_EXTENSION], VIEW_TYPE_MAP);

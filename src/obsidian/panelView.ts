@@ -14,6 +14,7 @@ import { FeaturePanel } from "../ui/featurePanel";
 import { PropertiesForm } from "../ui/propertiesForm";
 import { IconSuggest } from "./iconSuggest";
 import { LinkSuggestModal } from "./linkSuggestModal";
+import { SavePresetModal } from "./savePresetModal";
 import { MapView, SHOW_PANEL_TITLE } from "./mapView";
 
 export const VIEW_TYPE_PANEL = "mythical-map-panel";
@@ -140,6 +141,17 @@ export class MapPanelView extends ItemView {
         return () => suggest.close();
       },
       chooseLink: (current, done) => new LinkSuggestModal(this.app, path, current.trim() !== "", done).open(),
+      savePreset: (pinId) => {
+        const pin = view.mapStore?.map.features.find((f) => f.id === pinId);
+        new SavePresetModal(this.app, {
+          defaultName: pin?.name ?? "",
+          locked: view.isLocked,
+          submit: (name, scope) => {
+            const result = view.savePinAsPreset(pinId, name, scope);
+            return result.ok ? null : result.error;
+          },
+        }).open();
+      },
     });
     return { view, path, panel, form };
   }
