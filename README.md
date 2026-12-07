@@ -45,6 +45,9 @@ To update, replace the three files and reload Obsidian.
 | Move a pin or label | Unlocked, in Select mode, drag it |
 | Reshape a region or path | Unlocked, in Select mode, drag its points |
 | Add a pin from any mode | Shift-click, or right-click the map and choose **Add pin here** |
+| Place pins with the same look | In **Pin** mode, choose a preset in the toolbar dropdown, then click the map |
+| Reuse a pin's look | Select the pin and choose **Save as preset** in its properties |
+| Manage presets | The palette button in the panel header, or run **Manage pin presets** |
 | Delete the selected item | Delete or Backspace |
 | Undo / redo | Cmd/Ctrl+Z / Cmd/Ctrl+Shift+Z |
 | Organise items | In the **Features** panel, create folders, drag items into them, and use the eye icon to hide them |
@@ -79,6 +82,8 @@ A pin linked to that note shows a map badge. Hover or right-click the pin and ch
 
 ## Good to know
 
+- **Pin presets.** A preset is a named pin style (icon, colour, shape, size) saved in the map. Pins that use it follow it, so changing the preset restyles them all. Your library of presets lives in the plugin settings; a preset is copied into a map when you use it, and **Update from library** brings a map's copy up to date when you change the original. See the [reference](docs/reference.md#pin-presets).
+- **Maps made or saved by this version use file format 2, which older versions of the plugin cannot open.** Update the plugin on every device that opens the same vault before you save a map there. A map you have not saved stays as it was.
 - Renaming or moving notes and images **inside Obsidian** updates your maps. Renaming them outside Obsidian leaves a broken-link badge; run **Find broken pins** to repair them.
 - Renaming a heading doesn't update pins that link to it. They show a warning badge and still open the note; choose **Relink…** to pick the heading again.
 - Pin links don't appear in Obsidian's backlinks or graph.
@@ -91,6 +96,7 @@ A pin linked to that note shows a map badge. Hover or right-click the pin and ch
 
 - [Reference](docs/reference.md): features, settings, style overrides, the file format and all known limits
 - [Development](docs/development.md): build from source and run the tests
+- [Release notes](docs/release-notes.md): what changed, including the file format 2 warning
 
 ## Credits and license
 

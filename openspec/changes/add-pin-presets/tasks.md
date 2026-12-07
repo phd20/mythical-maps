@@ -117,7 +117,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
 
 ## 4. Docs
 
-- [ ] 4.1 Document presets (README, `docs/reference.md`, release notes)
+- [x] 4.1 Document presets (README, `docs/reference.md`, release notes)
   - Depends: 3.5
   - Spec: pin-presets, map-file "Versioning and migration"
   - Accept: the README and `docs/reference.md` describe map presets, the library and copy-on-use, Update from library and Save to library, "Add the library to new maps", the missing-preset marker, and that format version 2 cannot be opened by older plugin versions; the release notes say the same in plain words; the `.map` format reference lists `pinPresets`, `pin.preset` and the v1 to v2 migration; the reference's scale section no longer says the version stays 1
