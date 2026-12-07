@@ -48,7 +48,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
   - Spec: pin-presets "Choose a preset when placing pins", "Save a pin's style as a preset"
   - Accept: `createFeatureOp` takes an optional preset choice (a map preset id, or a library id with the library) and returns an `insert` op with `preset` set and no `style`, or a `batch` of `upsertPreset` and `insert` for a library choice not yet in the map; with no choice it returns what it returns today; labels ignore the choice; `savePinAsPreset(map, pinId, name)` returns a `batch` that adds a preset holding the pin's own style laid over its current preset style (no defaults, no overrides) and updates the pin (`preset` set, `style` cleared), and refuses a pin with no style and no preset or an empty name; tests cover each pin-presets scenario for these two functions
   - Verify: auto
-- [ ] 1.8 New map with presets (`core/newMap.ts`)
+- [x] 1.8 New map with presets (`core/newMap.ts`)
   - Depends: 1.1, 1.6
   - Spec: pin-presets "Add the library to new maps"
   - Accept: `newMapDocument(image, presets?)` includes `pinPresets` only when the list is non-empty and the version is 2; the document passes `validateMap`; tests cover with and without presets
