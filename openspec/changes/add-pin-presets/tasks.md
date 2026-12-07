@@ -23,7 +23,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
   - Spec: map-file "Versioning and migration", "Pin presets in the file", "Map scale"
   - Accept: `MIGRATIONS[1]` exists and changes only `version`; a v1 text parses to a v2 model with every feature unchanged; version 3 and `future-version.map` (99) still fail with the upgrade message; `stringifyMap` writes `version: 2`, puts `pinPresets` after `viewport` and before `features`, orders preset keys `id, name, from, style` and pin keys with `preset` placed after `link`, and omits `pinPresets` when empty or absent; property test `stringify(parse(stringify(m))) === stringify(m)` includes maps with presets; a map with no presets serializes exactly as a v2 map did before apart from `version`; the `scale` doc comment that says the version stays 1 is corrected
   - Verify: auto
-- [ ] 1.3 Style resolution with presets (`core/style.ts`)
+- [x] 1.3 Style resolution with presets (`core/style.ts`)
   - Depends: 1.1
   - Spec: plugin-settings "Style resolution order"
   - Accept: `resolveStyle` takes an optional preset lookup `(id) => PinStyle | undefined` and resolves pins as override, pin `style`, preset style, plugin default (design D4); an unknown preset id resolves as no preset; labels, regions, paths and folders are unchanged; tests cover partial style, preset fills the gaps, override beats preset, missing preset, and that the feature is not mutated
