@@ -9,7 +9,7 @@ import type { Op } from "./document";
 import { getFeature } from "./features";
 import type { FeaturePatch } from "./features";
 import { findPreset } from "./presets";
-import { useLibraryPreset, type LibraryPreset } from "./presetLibrary";
+import { useLibraryPreset, type LibraryPreset, type PresetChoice } from "./presetLibrary";
 import type { Feature, LatLng, MapDocument } from "./schema";
 
 export type CreatableKind = "pin" | "label";
@@ -29,8 +29,7 @@ export function creationParent(map: MapDocument, selectedId: string | null): str
   return selected.parentId ?? null;
 }
 
-/** The preset a new pin takes: one of the map's presets, or a library preset (copied into the map at placement). */
-export type PresetChoice = { source: "map"; id: string } | { source: "library"; id: string };
+export type { PresetChoice };
 
 type InsertOp = Extract<Op, { type: "insert" }>;
 type BatchOp = Extract<Op, { type: "batch" }>;

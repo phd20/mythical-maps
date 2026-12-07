@@ -25,6 +25,38 @@ export const libraryPresetSchema = z.strictObject({
 });
 export type LibraryPreset = z.infer<typeof libraryPresetSchema>;
 
+/** The preset a new pin takes: one of the map's presets, or a library preset (copied into the map at placement). */
+export type PresetChoice = { source: "map"; id: string } | { source: "library"; id: string };
+
+/** What the toolbar offers (spec pin-presets "Choose a preset when placing pins"). */
+export interface PresetChoices {
+  /** The map's presets, in order. */
+  map: PinPreset[];
+  /** Library presets the map has not used yet (no map preset comes from them), in library order. */
+  library: LibraryPreset[];
+}
+
+/** The choices for a map: all its presets, then the library presets it has no copy of. */
+export function placementChoices(map: MapDocument, library: readonly LibraryPreset[]): PresetChoices {
+  const presets = map.pinPresets ?? [];
+  const copied = new Set(presets.flatMap((p) => (p.from === undefined ? [] : [p.from])));
+  return { map: [...presets], library: library.filter((entry) => !copied.has(entry.id)) };
+}
+
+/**
+ * The choice still valid for this map and library, or null. A map choice must
+ * name a map preset. A library choice stays when the library has it and the map
+ * has no copy yet; once the map has a copy, the choice becomes that map preset.
+ */
+export function normalizeChoice(map: MapDocument, library: readonly LibraryPreset[], choice: PresetChoice | null): PresetChoice | null {
+  if (choice === null) return null;
+  const presets = map.pinPresets ?? [];
+  if (choice.source === "map") return presets.some((p) => p.id === choice.id) ? choice : null;
+  const copy = presets.find((p) => p.from === choice.id);
+  if (copy) return { source: "map", id: copy.id };
+  return findLibraryPreset(library, choice.id) ? choice : null;
+}
+
 /** `none`: no `from`; `missing`: `from` names no library entry; `same`/`differs`: the styles are equal / not equal. */
 export type LibraryStatus = "none" | "missing" | "same" | "differs";
 

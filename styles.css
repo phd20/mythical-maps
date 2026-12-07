@@ -860,6 +860,17 @@
   margin-left: 6px;
 }
 
+/* Preset dropdown for new pins: shown in Pin mode only */
+.mythical-map-view .mythical-map-preset-select {
+  height: 28px;
+  max-width: 160px;
+  margin-left: 4px;
+}
+
+.mythical-map-view .mythical-map-preset-select.is-hidden {
+  display: none;
+}
+
 .mythical-map-view.mythical-map-mode-pin .leaflet-container,
 .mythical-map-view.mythical-map-mode-label .leaflet-container,
 .mythical-map-view.mythical-map-mode-region .leaflet-container,

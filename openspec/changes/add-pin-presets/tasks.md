@@ -79,7 +79,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
 
 ## 3. Using presets in the map view
 
-- [ ] 3.1 Toolbar preset dropdown and placement (`ui/toolbar.ts`, `obsidian/mapView.ts`)
+- [x] 3.1 Toolbar preset dropdown and placement (`ui/toolbar.ts`, `obsidian/mapView.ts`)
   - Depends: 1.7, 2.1, 2.2
   - Spec: pin-presets "Choose a preset when placing pins"
   - Accept: in Pin mode the toolbar shows a dropdown with "No preset", this map's presets in order, then a "Library" group of library presets not yet used by the map (a library preset whose id is the `from` of a map preset is hidden); the choice is view state only, defaults to none, is not saved, and falls back to none if its preset is deleted; picking writes nothing; a click, Shift-click and "Add pin here" place the pin with the choice through `MapDocument.apply()` (one undo step, including a library preset's copy); the dropdown is usable while locked but placement is refused as it is today; tests cover each scenario in the requirement

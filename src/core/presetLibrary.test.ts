@@ -5,6 +5,8 @@ import {
   differingPresets,
   libraryPresetSchema,
   libraryStatus,
+  normalizeChoice,
+  placementChoices,
   sameStyle,
   saveToLibrary,
   seedPresets,
@@ -197,5 +199,37 @@ describe("addLibraryPreset and seedPresets", () => {
     expect(seeded.some((p) => p.id.startsWith("lib0000"))).toBe(false);
     expect(validateMap(map(seeded)).ok).toBe(true);
     expect(seedPresets([])).toEqual([]);
+  });
+});
+
+describe("placementChoices and normalizeChoice", () => {
+  it("lists the map's presets in order, then the library presets the map has no copy of", () => {
+    const m = map([MAP_TOWN, { id: "a0000001", name: "Mine" }]);
+    const choices = placementChoices(m, LIBRARY);
+    expect(choices.map.map((p) => p.name)).toEqual(["Town (north)", "Mine"]);
+    expect(choices.library).toEqual([LIB_CAMP]);
+  });
+
+  it("offers the whole library to a map with no presets, and nothing for an empty library", () => {
+    expect(placementChoices(map(undefined), LIBRARY)).toEqual({ map: [], library: LIBRARY });
+    expect(placementChoices(map(undefined), [])).toEqual({ map: [], library: [] });
+  });
+
+  it("keeps a valid choice", () => {
+    const m = map([MAP_TOWN]);
+    expect(normalizeChoice(m, LIBRARY, { source: "map", id: MAP_TOWN.id })).toEqual({ source: "map", id: MAP_TOWN.id });
+    expect(normalizeChoice(m, LIBRARY, { source: "library", id: "lib00002" })).toEqual({ source: "library", id: "lib00002" });
+    expect(normalizeChoice(m, LIBRARY, null)).toBeNull();
+  });
+
+  it("drops a choice whose preset was deleted from the map or the library", () => {
+    expect(normalizeChoice(map([]), LIBRARY, { source: "map", id: "gone0000" })).toBeNull();
+    expect(normalizeChoice(map([]), LIBRARY, { source: "library", id: "gone0000" })).toBeNull();
+  });
+
+  it("turns a library choice into the map's copy once the map has one", () => {
+    expect(normalizeChoice(map([MAP_TOWN]), LIBRARY, { source: "library", id: "lib00001" })).toEqual({ source: "map", id: MAP_TOWN.id });
+    // The copy survives the library entry being deleted.
+    expect(normalizeChoice(map([MAP_TOWN]), [], { source: "library", id: "lib00001" })).toEqual({ source: "map", id: MAP_TOWN.id });
   });
 });

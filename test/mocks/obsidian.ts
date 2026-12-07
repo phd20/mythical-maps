@@ -393,6 +393,10 @@ export class MockElement {
   click(): void {
     for (const cb of this.listeners.click ?? []) cb({ type: "click" });
   }
+  /** Test helper: fire the listeners of an event (for example `change` on a `<select>` after setting `value`). */
+  fire(type: string): void {
+    for (const cb of this.listeners[type] ?? []) cb({ type });
+  }
 }
 
 export abstract class View extends Component {

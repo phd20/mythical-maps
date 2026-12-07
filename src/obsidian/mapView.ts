@@ -81,6 +81,7 @@ import {
   type WorkspaceLeaf,
 } from "obsidian";
 import { createFeatureOp, createShapeOp, type CreatableKind, type DrawableKind, type LatLngLike } from "../core/create";
+import { normalizeChoice, placementChoices, type LibraryPreset, type PresetChoice } from "../core/presetLibrary";
 import { descendantCount, featureCenter } from "../core/features";
 import { LOCKED_ERROR, MapStore, type ApplyResult, type Op } from "../core/document";
 import { parseMap, type ParseResult } from "../core/parse";
@@ -191,6 +192,12 @@ export class MapView extends TextFileView {
   /** The active toolbar mode (bead 5.2); kept across re-renders, per view. */
   private mode: EditMode = "select";
   private toolbar: ToolbarHandle | null = null;
+  /**
+   * The preset the next new pin takes (spec pin-presets "Choose a preset when
+   * placing pins"): view state only, never saved, none by default. A library
+   * choice is copied into the map at the first placement, not when picked.
+   */
+  private presetChoice: PresetChoice | null = null;
   private selected: string | null = null;
   private selectionListeners = new Set<(id: string | null) => void>();
   /** The header lock toggle, once the view is loaded. */
@@ -313,6 +320,36 @@ export class MapView extends TextFileView {
     return this.mode;
   }
 
+  /** The library presets a pin can be placed with; set by the plugin from its settings. Null: no library. */
+  presetLibrary: (() => readonly LibraryPreset[]) | null = null;
+
+  private library(): readonly LibraryPreset[] {
+    return this.presetLibrary?.() ?? [];
+  }
+
+  /** The preset choice for new pins, checked against the map and the library (an invalid one falls back to none). */
+  get activePreset(): PresetChoice | null {
+    return this.checkPresetChoice();
+  }
+
+  private checkPresetChoice(): PresetChoice | null {
+    if (this.viewState.kind !== "ok") return null;
+    this.presetChoice = normalizeChoice(this.viewState.map, this.library(), this.presetChoice);
+    return this.presetChoice;
+  }
+
+  /** Choose the preset for new pins (null: none). Writes nothing; works while locked. */
+  choosePreset(choice: PresetChoice | null): void {
+    this.presetChoice = choice;
+    this.refreshPresetChoices();
+  }
+
+  /** Rebuild the toolbar dropdown after the map or the library changed. */
+  refreshPresetChoices(): void {
+    this.checkPresetChoice();
+    this.toolbar?.refreshPresets();
+  }
+
   /** The selected feature id, or null. */
   get selectedId(): string | null {
     return this.selected;
@@ -423,7 +460,8 @@ export class MapView extends TextFileView {
   /** Create a pin or label at `pos` in the selected folder and select it. Returns the new id, or null if refused. */
   createFeatureAt(kind: CreatableKind, pos: LatLng): string | null {
     if (this.viewState.kind !== "ok") return null;
-    const result = this.edit(createFeatureOp(this.viewState.map, kind, pos, this.selected));
+    const op = createFeatureOp(this.viewState.map, kind, pos, this.selected, this.activePreset ?? undefined, this.library());
+    const result = this.edit(op);
     if (!result.ok || result.id === undefined) return null;
     this.setSelected(result.id);
     return result.id;
@@ -703,6 +741,7 @@ export class MapView extends TextFileView {
   /** Re-render features with freshly resolved styles (a linked note or the settings changed). Never writes. */
   refreshStyles(): void {
     if (this.viewState.kind === "ok") this.baseMap?.render(this.viewState.map, this.renderView(this.viewState.map));
+    this.refreshPresetChoices(); // the library may have changed too
   }
 
   /** `map` is the model being drawn: its pin presets are part of how a pin resolves its style. */
@@ -852,6 +891,7 @@ export class MapView extends TextFileView {
     }
     baseMap.render(map, this.renderView(map));
     baseMap.measure?.refresh();
+    this.refreshPresetChoices();
     if (this.statusEl) this.fillStatus(this.statusEl, map);
     this.emitChange();
   }
@@ -957,6 +997,11 @@ export class MapView extends TextFileView {
       icons: obsidianIcons,
       onMode: (mode) => this.setEditMode(mode),
       onFit: () => this.baseMap?.fit(),
+      presets: {
+        choices: () => placementChoices(this.viewState.kind === "ok" ? this.viewState.map : map, this.library()),
+        current: () => this.activePreset,
+        choose: (choice) => this.choosePreset(choice),
+      },
     });
     this.refreshModeUi();
     this.pushEditState();
