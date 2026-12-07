@@ -33,7 +33,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
   - Spec: pin-presets "Map presets", "Manage map presets"
   - Accept: pure, immutable `addPreset(map, { name, style, from? })` (new id from `newId` over the map's preset ids, appended), `replacePreset`, `removePreset(map, id, "bake" | "unset")` (bake copies the preset style under each pin's own style and clears `preset`; unset only clears `preset`), `presetUsage(map, id)`, `findPreset`, and `presetStyleLookup(map)`; each returns `{ ok, map }` or `{ ok: false, error }` like `features.ts`; removing the last preset deletes the `pinPresets` key; tests cover bake, unset, rename, usage count and an unknown id
   - Verify: auto
-- [ ] 1.5 Document ops: `upsertPreset`, `deletePreset`, `batch` (`core/document.ts`, `core/features.ts`)
+- [x] 1.5 Document ops: `upsertPreset`, `deletePreset`, `batch` (`core/document.ts`, `core/features.ts`)
   - Depends: 1.4
   - Spec: pin-presets "Map presets" (lock, undo, one step)
   - Accept: the `Op` union gains `upsertPreset`, `deletePreset` (with `mode`) and `batch` (design D5); `batch` applies its ops in order to the immutable map, pushes ONE undo snapshot and emits one change, returns the id of the first inserted feature, and applies nothing when any step fails; every op is refused when locked and returns the lock error; `FeaturePatch` can set a pin's `preset` and clear it with `undefined`; tests cover undo of a batch in one step, a failing step applies nothing, a locked refusal for each new op, and set and clear of `preset` through `update`

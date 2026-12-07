@@ -98,7 +98,9 @@ export function replacePreset(map: MapDocument, preset: PinPreset): PresetResult
 
 /** Replace the preset with `preset.id`, or append it when the map has none with that id. */
 export function upsertPreset(map: MapDocument, preset: PinPreset): PresetResult {
-  return findPreset(map, preset.id) ? replacePreset(map, preset) : addPreset(map, preset);
+  if (findPreset(map, preset.id)) return replacePreset(map, preset);
+  const added = addPreset(map, preset);
+  return added.ok ? { ok: true, map: added.map } : added;
 }
 
 /** `pin` with its `preset` cleared, and (for "bake") the preset's style laid under its own. */

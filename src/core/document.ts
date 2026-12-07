@@ -10,9 +10,11 @@
  */
 import { deleteSubtree, insert, move, update } from "./features";
 import type { FeaturePatch, NewFeature, OpResult, Placement } from "./features";
-import type { MapDocument, MapImage, MapScale, Viewport } from "./schema";
+import { removePreset, upsertPreset, type RemoveMode } from "./presets";
+import type { MapDocument, MapImage, MapScale, PinPreset, Viewport } from "./schema";
 
-export type Op =
+/** An op that changes the map and can be a step of a `batch`. */
+export type StepOp =
   | { type: "insert"; feature: NewFeature; placement?: Placement }
   | { type: "move"; id: string; placement: Placement & { parentId: string | null } }
   | { type: "update"; id: string; patch: FeaturePatch }
@@ -20,7 +22,17 @@ export type Op =
   | { type: "setViewport"; viewport: Viewport | undefined }
   | { type: "setImage"; image: MapImage }
   | { type: "setScale"; scale: MapScale | undefined }
-  | { type: "replace"; map: MapDocument };
+  /** Add a pin preset, or replace the one with the same id (its position is kept). */
+  | { type: "upsertPreset"; preset: PinPreset }
+  /** Remove a pin preset; `bake` copies its style onto the pins that use it, `unset` only clears their reference. */
+  | { type: "deletePreset"; id: string; mode: RemoveMode };
+
+/**
+ * Every op. A `batch` applies its steps in order as ONE edit: one undo step,
+ * one change event, refused as a whole if any step fails or the map is locked.
+ * The result's `id` is the id of the first feature a step inserted.
+ */
+export type Op = StepOp | { type: "batch"; ops: StepOp[] } | { type: "replace"; map: MapDocument };
 
 export type ApplyResult = OpResult & { id?: string };
 
@@ -38,7 +50,24 @@ export const HISTORY_LIMIT = 200;
 
 export const LOCKED_ERROR = "Map is locked";
 
+function runBatch(map: MapDocument, ops: readonly StepOp[]): ApplyResult {
+  if (ops.length === 0) return { ok: false, error: "batch has no ops" };
+  let current = map;
+  let id: string | undefined;
+  for (const [index, step] of ops.entries()) {
+    const result = runStep(current, step);
+    if (!result.ok) return { ok: false, error: ops.length > 1 ? `batch step ${index + 1}: ${result.error}` : result.error };
+    current = result.map;
+    if (id === undefined && result.id !== undefined) id = result.id;
+  }
+  return id === undefined ? { ok: true, map: current } : { ok: true, map: current, id };
+}
+
 function run(map: MapDocument, op: Exclude<Op, { type: "replace" }>): ApplyResult {
+  return op.type === "batch" ? runBatch(map, op.ops) : runStep(map, op);
+}
+
+function runStep(map: MapDocument, op: StepOp): ApplyResult {
   switch (op.type) {
     case "insert":
       return insert(map, op.feature, op.placement);
@@ -64,6 +93,10 @@ function run(map: MapDocument, op: Exclude<Op, { type: "replace" }>): ApplyResul
     }
     case "setImage":
       return { ok: true, map: { ...map, image: op.image } };
+    case "upsertPreset":
+      return upsertPreset(map, op.preset);
+    case "deletePreset":
+      return removePreset(map, op.id, op.mode);
   }
 }
 

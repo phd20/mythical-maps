@@ -52,6 +52,9 @@ describe("MapStore lock", () => {
       { type: "setImage", image: { path: "x.png", width: 1, height: 1 } },
       { type: "setScale", scale: { unit: "mi", perPixel: 0.05 } },
       { type: "setScale", scale: undefined },
+      { type: "upsertPreset", preset: TOWN },
+      { type: "deletePreset", id: TOWN.id, mode: "unset" },
+      { type: "batch", ops: [{ type: "upsertPreset", preset: TOWN }] },
     ];
     for (const op of ops) {
       expect(store.apply(op)).toEqual({ ok: false, error: LOCKED_ERROR });
@@ -126,6 +129,140 @@ describe("MapStore scale", () => {
     store.apply({ type: "setScale", scale: { unit: "ft", perPixel: 2 } });
     expect({ ...store.map, scale: undefined }).toEqual({ ...before, scale: undefined });
     expect(store.map.features).toBe(before.features);
+  });
+});
+
+const TOWN = { id: "k3f9a2xq", name: "Town", style: { iconGlyph: "castle", iconColor: "#C0392B" } };
+
+describe("MapStore pin presets (spec pin-presets \"Map presets\")", () => {
+  it("upserts, replaces and deletes a preset as undoable edits", () => {
+    const store = new MapStore(fixture());
+    expect(store.apply({ type: "upsertPreset", preset: TOWN }).ok).toBe(true);
+    expect(store.map.pinPresets).toEqual([TOWN]);
+    store.apply({ type: "upsertPreset", preset: { ...TOWN, name: "Village" } });
+    expect(store.map.pinPresets).toEqual([{ ...TOWN, name: "Village" }]);
+    store.apply({ type: "deletePreset", id: TOWN.id, mode: "unset" });
+    expect("pinPresets" in store.map).toBe(false);
+    expect(store.undo()).toBe(true);
+    expect(store.map.pinPresets?.[0]?.name).toBe("Village");
+    expect(store.undo()).toBe(true);
+    expect(store.map.pinPresets).toEqual([TOWN]);
+    expect(store.undo()).toBe(true);
+    expect(store.map).toEqual(fixture());
+  });
+
+  it("returns the preset errors unchanged and leaves the store untouched", () => {
+    const store = new MapStore(fixture());
+    const listener = vi.fn();
+    store.subscribe(listener);
+    expect(store.apply({ type: "deletePreset", id: "nope0000", mode: "bake" })).toEqual({ ok: false, error: 'preset "nope0000" does not exist' });
+    expect(store.apply({ type: "upsertPreset", preset: { ...TOWN, name: "" } }).ok).toBe(false);
+    expect(store.dirty).toBe(false);
+    expect(store.canUndo).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("sets and clears a pin's preset through update, and refuses it on other types", () => {
+    const store = new MapStore(fixture());
+    store.apply({ type: "upsertPreset", preset: TOWN });
+    expect(store.apply({ type: "update", id: "lonely00", patch: { preset: TOWN.id } }).ok).toBe(true);
+    expect(getFeature(store.map, "lonely00")).toMatchObject({ preset: TOWN.id, style: { iconColor: "red" } });
+    expect(store.apply({ type: "update", id: "lonely00", patch: { preset: undefined } }).ok).toBe(true);
+    expect(getFeature(store.map, "lonely00")).not.toHaveProperty("preset");
+    expect(store.apply({ type: "update", id: "towns000", patch: { preset: TOWN.id } })).toEqual({ ok: false, error: "only a pin can have a preset" });
+  });
+
+  it("delete with bake copies the style onto the pins in one undo step", () => {
+    const store = new MapStore(fixture());
+    store.apply({ type: "upsertPreset", preset: TOWN });
+    store.apply({ type: "update", id: "tavern00", patch: { preset: TOWN.id } });
+    store.apply({ type: "deletePreset", id: TOWN.id, mode: "bake" });
+    expect(getFeature(store.map, "tavern00")).toMatchObject({ style: { iconGlyph: "castle", iconColor: "#C0392B" } });
+    expect(getFeature(store.map, "tavern00")).not.toHaveProperty("preset");
+    store.undo();
+    expect(getFeature(store.map, "tavern00")).toMatchObject({ preset: TOWN.id });
+    expect(store.map.pinPresets).toEqual([TOWN]);
+  });
+});
+
+describe("MapStore batch", () => {
+  const addAndPlace: Op = {
+    type: "batch",
+    ops: [
+      { type: "upsertPreset", preset: TOWN },
+      { type: "insert", feature: { type: "pin", name: "New pin", pos: [3, 4], preset: TOWN.id } },
+    ],
+  };
+
+  it("applies its steps in order and returns the first inserted id", () => {
+    const store = new MapStore(fixture());
+    const result = store.apply(addAndPlace);
+    expect(result.ok).toBe(true);
+    expect(result.id).toMatch(/^[a-z][0-9a-z]{7}$/);
+    expect(getFeature(store.map, result.id!)).toMatchObject({ type: "pin", preset: TOWN.id });
+    expect(store.map.pinPresets).toEqual([TOWN]);
+  });
+
+  it("is one undo step and one redo step with one change event", () => {
+    const store = new MapStore(fixture());
+    const listener = vi.fn();
+    store.apply(addAndPlace);
+    store.subscribe(listener);
+    expect(store.undo()).toBe(true);
+    expect(store.map).toEqual(fixture());
+    expect(store.canUndo).toBe(false);
+    expect(store.redo()).toBe(true);
+    expect(store.map.pinPresets).toEqual([TOWN]);
+    expect(store.map.features).toHaveLength(4);
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("emits one change with the batch op", () => {
+    const store = new MapStore(fixture());
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.apply(addAndPlace);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener.mock.calls[0]![1]).toEqual({ op: addAndPlace, kind: "apply" });
+  });
+
+  it("applies nothing when a step fails", () => {
+    const store = new MapStore(fixture());
+    const before = store.map;
+    const listener = vi.fn();
+    store.subscribe(listener);
+    const result = store.apply({
+      type: "batch",
+      ops: [
+        { type: "upsertPreset", preset: TOWN },
+        { type: "update", id: "nope0000", patch: { name: "x" } },
+      ],
+    });
+    expect(result).toEqual({ ok: false, error: 'batch step 2: feature "nope0000" does not exist' });
+    expect(store.map).toBe(before);
+    expect(store.canUndo).toBe(false);
+    expect(store.dirty).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty batch", () => {
+    const store = new MapStore(fixture());
+    expect(store.apply({ type: "batch", ops: [] })).toEqual({ ok: false, error: "batch has no ops" });
+    expect(store.canUndo).toBe(false);
+  });
+
+  it("returns no id when no step inserts", () => {
+    const store = new MapStore(fixture());
+    const result = store.apply({ type: "batch", ops: [{ type: "upsertPreset", preset: TOWN }] });
+    expect(result).toMatchObject({ ok: true });
+    expect(result.id).toBeUndefined();
+  });
+
+  it("is refused as a whole while locked", () => {
+    const store = new MapStore(fixture());
+    store.lock();
+    expect(store.apply(addAndPlace)).toEqual({ ok: false, error: LOCKED_ERROR });
+    expect(store.map).toEqual(fixture());
   });
 });
 

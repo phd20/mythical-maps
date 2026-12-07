@@ -279,6 +279,7 @@ export function update(map: MapDocument, id: string, patch: FeaturePatch): OpRes
       return { ok: false, error: key === "parentId" ? "use move to change parentId" : `cannot change ${key}` };
     }
   }
+  if (feature.type !== "pin" && patch.preset !== undefined) return { ok: false, error: "only a pin can have a preset" };
   const merged: Record<string, unknown> = { ...feature, ...patch };
   if ("style" in patch && patch.style !== undefined) {
     merged.style = stripUndefined({ ...(feature.style ?? {}), ...patch.style });
