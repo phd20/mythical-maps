@@ -18,6 +18,8 @@ describe("mergeSettings", () => {
       mapsProperty: "maps",
       overrides: { enabled: false, iconProperty: "", colorProperty: "", shapeProperty: "" },
       defaultPinStyle: { iconGlyph: "map-pin", iconColor: "#A7A7A7", iconShape: "pin", iconSize: "medium" },
+      presetLibrary: [],
+      seedNewMaps: false,
       panelAdded: false,
       settingsVersion: 1,
     });
@@ -54,10 +56,56 @@ describe("mergeSettings", () => {
       mapsProperty: "atlas",
       overrides: { enabled: true, iconProperty: "i", colorProperty: "c", shapeProperty: "s" },
       defaultPinStyle: { iconGlyph: "castle", iconColor: "#aa2233", iconShape: "flag", iconSize: "small" },
+      presetLibrary: [{ id: "lib00001", name: "Town", style: { iconGlyph: "castle", iconColor: "#C0392B" } }],
+      seedNewMaps: true,
       panelAdded: true,
       settingsVersion: 1,
     };
     expect(mergeSettings(full)).toEqual(full);
+  });
+
+  describe("preset library (spec plugin-settings \"Settings tab\")", () => {
+    const entry = (extra: Record<string, unknown> = {}) => ({ id: "lib00001", name: "Town", style: { iconGlyph: "castle" }, ...extra });
+
+    it("keeps valid entries in order and does not alias the input", () => {
+      const input = [entry(), entry({ id: "lib00002", name: "Camp", style: {} })];
+      const s = mergeSettings({ presetLibrary: input });
+      expect(s.presetLibrary).toEqual(input);
+      expect(s.presetLibrary[0]).not.toBe(input[0]);
+    });
+
+    it("drops invalid style fields but keeps the entry and its other fields", () => {
+      const s = mergeSettings({ presetLibrary: [entry({ style: { iconGlyph: "castle", iconColor: "red", iconShape: "blob", iconSize: 3 } })] });
+      expect(s.presetLibrary).toEqual([entry({ style: { iconGlyph: "castle" } })]);
+    });
+
+    it("drops an entry with an empty or missing name, or that is not an object", () => {
+      const s = mergeSettings({ presetLibrary: [entry({ name: "  " }), entry({ name: undefined }), null, 5, "x", entry({ id: "lib00009", name: "Keep" })] });
+      expect(s.presetLibrary.map((p) => p.name)).toEqual(["Keep"]);
+    });
+
+    it("gives an entry with a bad or repeated id a new valid one, and keeps both", () => {
+      const s = mergeSettings({ presetLibrary: [entry(), entry({ name: "Second" }), entry({ id: "BAD", name: "Third" })] });
+      expect(s.presetLibrary.map((p) => p.name)).toEqual(["Town", "Second", "Third"]);
+      const ids = s.presetLibrary.map((p) => p.id);
+      expect(new Set(ids).size).toBe(3);
+      expect(ids[0]).toBe("lib00001");
+      expect(ids.every((id) => /^[a-z][0-9a-z]{7}$/.test(id))).toBe(true);
+    });
+
+    it("treats a wrong-typed library as empty", () => {
+      for (const bad of [null, "x", 7, {}, true]) expect(mergeSettings({ presetLibrary: bad }).presetLibrary).toEqual([]);
+    });
+
+    it("reads seedNewMaps only when it is true", () => {
+      expect(mergeSettings({ seedNewMaps: true }).seedNewMaps).toBe(true);
+      for (const bad of ["true", 1, null, undefined]) expect(mergeSettings({ seedNewMaps: bad }).seedNewMaps).toBe(false);
+    });
+
+    it("does not alias the default library between calls", () => {
+      mergeSettings(null).presetLibrary.push(entry());
+      expect(DEFAULT_SETTINGS.presetLibrary).toEqual([]);
+    });
   });
 
   it("falls back per field on wrong types and invalid values", () => {
@@ -88,7 +136,7 @@ describe("mergeSettings", () => {
       overrides: { enabled: true, extra: "x" },
       defaultPinStyle: { iconColor: "#112233", glow: true },
     }) as unknown as Record<string, Record<string, unknown>>;
-    expect(Object.keys(s).sort()).toEqual(["defaultPinStyle", "mapsProperty", "overrides", "panelAdded", "settingsVersion"]);
+    expect(Object.keys(s).sort()).toEqual(["defaultPinStyle", "mapsProperty", "overrides", "panelAdded", "presetLibrary", "seedNewMaps", "settingsVersion"]);
     expect(Object.keys(s.overrides!).sort()).toEqual(["colorProperty", "enabled", "iconProperty", "shapeProperty"]);
     expect(Object.keys(s.defaultPinStyle!).sort()).toEqual(["iconColor", "iconGlyph", "iconShape", "iconSize"]);
   });
@@ -199,6 +247,7 @@ describe("MythicalMapsSettingTab", () => {
       mapsProperty: "region-maps",
       overrides: { enabled: true, iconProperty: "map-icon", colorProperty: "faction-color", shapeProperty: "map-shape" },
       defaultPinStyle: { iconGlyph: "castle", iconColor: "#AA2233", iconShape: "diamond", iconSize: "small" },
+      presetLibrary: [], seedNewMaps: false,
       panelAdded: false, settingsVersion: 1,
     });
   });

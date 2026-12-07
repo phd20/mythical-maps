@@ -56,7 +56,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
 
 ## 2. Settings and style wiring (Obsidian layer)
 
-- [ ] 2.1 Settings: library and "Add the library to new maps" (`obsidian/settings.ts`)
+- [x] 2.1 Settings: library and "Add the library to new maps" (`obsidian/settings.ts`)
   - Depends: 1.6
   - Spec: plugin-settings "Settings tab"
   - Accept: `MythicalMapsSettings` gains `presetLibrary: LibraryPreset[]` (default empty) and `seedNewMaps: boolean` (default false); `mergeSettings` keeps valid entries, repairs or drops an entry with a bad id, empty name or bad style field, drops duplicate ids, and never throws; `settingsVersion` handling is unchanged; tests cover defaults, a valid library, an invalid entry and a duplicate id
