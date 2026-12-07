@@ -28,7 +28,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
   - Spec: plugin-settings "Style resolution order"
   - Accept: `resolveStyle` takes an optional preset lookup `(id) => PinStyle | undefined` and resolves pins as override, pin `style`, preset style, plugin default (design D4); an unknown preset id resolves as no preset; labels, regions, paths and folders are unchanged; tests cover partial style, preset fills the gaps, override beats preset, missing preset, and that the feature is not mutated
   - Verify: auto
-- [ ] 1.4 Preset functions (`core/presets.ts`)
+- [x] 1.4 Preset functions (`core/presets.ts`)
   - Depends: 1.1
   - Spec: pin-presets "Map presets", "Manage map presets"
   - Accept: pure, immutable `addPreset(map, { name, style, from? })` (new id from `newId` over the map's preset ids, appended), `replacePreset`, `removePreset(map, id, "bake" | "unset")` (bake copies the preset style under each pin's own style and clears `preset`; unset only clears `preset`), `presetUsage(map, id)`, `findPreset`, and `presetStyleLookup(map)`; each returns `{ ok, map }` or `{ ok: false, error }` like `features.ts`; removing the last preset deletes the `pinPresets` key; tests cover bake, unset, rename, usage count and an unknown id
