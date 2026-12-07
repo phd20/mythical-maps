@@ -9,7 +9,7 @@ describe("newMapDocument", () => {
     const map = newMapDocument({ path: "Maps/westmarch.webp", width: 8192, height: 6144 });
     expect(map).toEqual({
       type: "mythical-map",
-      version: 1,
+      version: 2,
       image: { path: "Maps/westmarch.webp", width: 8192, height: 6144 },
       // z = 5, bounds [[-192, 0], [0, 256]]
       viewport: { center: [-96, 128], zoom: 0 },

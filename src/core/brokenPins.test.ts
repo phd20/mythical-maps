@@ -61,7 +61,7 @@ describe("scanBrokenPins", () => {
 
 const MAP = JSON.stringify({
   type: "mythical-map",
-  version: 1,
+  version: 2,
   image: { path: "i.png", width: 100, height: 100 },
   features: [
     { id: "pinaaaa1", type: "pin", rank: "a", pos: [1, 2], link: "Missing" },

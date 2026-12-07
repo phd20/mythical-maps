@@ -16,7 +16,7 @@ const pin = (id: string, rank: string, parentId?: string): Feature =>
 const folder = (id: string, rank: string, parentId?: string): Feature =>
   ({ id, type: "folder", rank, name: id, ...(parentId ? { parentId } : {}) }) as Feature;
 const doc = (features: Feature[]): MapDocument =>
-  ({ type: "mythical-map", version: 1, image: { path: "a.png", width: 10, height: 10 }, features }) as unknown as MapDocument;
+  ({ type: "mythical-map", version: 2, image: { path: "a.png", width: 10, height: 10 }, features }) as unknown as MapDocument;
 
 function setup(features: Feature[]) {
   const store = new MapStore(doc(features));

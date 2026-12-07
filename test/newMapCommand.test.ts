@@ -77,7 +77,7 @@ describe("createMapFromImage", () => {
       [
         "{",
         '  "type": "mythical-map",',
-        '  "version": 1,',
+        '  "version": 2,',
         '  "image": {',
         '    "path": "Maps/westmarch.webp",',
         '    "width": 8192,',

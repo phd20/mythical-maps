@@ -26,7 +26,7 @@ const MAP_PATH = "Maps/test.map";
 
 const MAP_JSON = JSON.stringify({
   type: "mythical-map",
-  version: 1,
+  version: 2,
   image: { path: "Maps/x.png", width: 100, height: 100 },
   features: [
     { id: "pkeep001", type: "pin", rank: "a0", pos: [-10, 10], link: "The Keep", style: { iconColor: "#123456" } },

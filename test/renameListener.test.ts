@@ -75,7 +75,7 @@ type Pin = { id: string; link?: string };
 function mapText(image: string, pins: Pin[]): string {
   return JSON.stringify({
     type: "mythical-map",
-    version: 1,
+    version: 2,
     image: { path: image, width: 4096, height: 3072 },
     features: pins.map((p, i) => ({ id: p.id, type: "pin", rank: `a${i}`, pos: [-96, 128], ...(p.link ? { link: p.link } : {}) })),
   });

@@ -13,8 +13,14 @@ export type ParseResult =
   | { ok: true; map: MapDocument }
   | { ok: false; kind: ParseFailureKind; issues: ValidationIssue[] };
 
-/** One step upgrades a document from the keyed version to the next. Empty for v1. */
-export const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Record<string, unknown>>> = {};
+/**
+ * One step upgrades a document from the keyed version to the next. v1 to v2
+ * (pin presets) adds only optional fields, so the step changes nothing but the
+ * version, which `migrate()` sets.
+ */
+export const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Record<string, unknown>>> = {
+  1: (raw) => raw,
+};
 
 /**
  * Upgrade a raw document to `CURRENT_VERSION` by running each migration step

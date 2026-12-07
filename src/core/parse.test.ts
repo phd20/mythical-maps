@@ -7,7 +7,7 @@ import { CURRENT_VERSION } from "./schema";
 function validDoc(): Record<string, unknown> {
   return {
     type: "mythical-map",
-    version: 1,
+    version: 2,
     image: { path: "Maps/westmarch.webp", width: 8192, height: 6144 },
     viewport: { center: [-12, 16], zoom: 2 },
     features: [
@@ -91,9 +91,9 @@ describe("parseMap", () => {
 });
 
 describe("migrate", () => {
-  it("has no migrations at v1", () => {
-    expect(CURRENT_VERSION).toBe(1);
-    expect(Object.keys(MIGRATIONS)).toEqual([]);
+  it("has one migration, v1 to v2", () => {
+    expect(CURRENT_VERSION).toBe(2);
+    expect(Object.keys(MIGRATIONS)).toEqual(["1"]);
   });
 
   it("passes a current-version document through unchanged", () => {

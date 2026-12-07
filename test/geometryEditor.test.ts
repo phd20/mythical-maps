@@ -7,7 +7,7 @@ import { map as mockMap, marker, polygon, polyline, type MockFeatureLayer } from
 const pt = (lat: number, lng: number) => ({ lat, lng });
 
 function model(features: Feature[]): MapDocument {
-  return { type: "mythical-map", version: 1, image: { path: "Maps/x.png", width: 100, height: 100 }, features };
+  return { type: "mythical-map", version: 2, image: { path: "Maps/x.png", width: 100, height: 100 }, features };
 }
 
 const PIN: Feature = { id: "pin00000", type: "pin", pos: [-1, 1], rank: "a" };

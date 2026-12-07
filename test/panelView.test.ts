@@ -12,7 +12,7 @@ import type { BaseMapHandle } from "../src/ui/baseMap";
 const MAP = readFileSync(fileURLToPath(new URL("../test-vault/Maps/all-types.map", import.meta.url)), "utf8");
 const SMALL = JSON.stringify({
   type: "mythical-map",
-  version: 1,
+  version: 2,
   image: { path: "a.png", width: 10, height: 10 },
   features: [{ id: "psolo001", type: "pin", name: "Solo", rank: "a0", pos: [-1, 1] }],
 });

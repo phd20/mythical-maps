@@ -96,7 +96,7 @@ function open(name = "Maps/test.map", data?: string, app = new App()): Harness {
 
 const INVALID_SCHEMA = JSON.stringify({
   type: "mythical-map",
-  version: 1,
+  version: 2,
   image: { path: "Maps/x.png", width: 10, height: 10 },
   features: [{ id: "pbad0001", type: "pin", rank: "a0" }],
 });
@@ -364,7 +364,7 @@ function withFiles(app: App, paths: string[]): TFile[] {
 
 const NO_VIEWPORT = JSON.stringify({
   type: "mythical-map",
-  version: 1,
+  version: 2,
   image: { path: "Maps/fixture-4k.png", width: 4096, height: 3072 },
   features: [],
 });
@@ -732,7 +732,7 @@ describe("live reload on external change (bead 4.5)", () => {
 describe("hover preview and opening notes (bead 6.2)", () => {
   const LINKED = JSON.stringify({
     type: "mythical-map",
-    version: 1,
+    version: 2,
     image: { path: "Maps/x.png", width: 10, height: 10 },
     features: [{ id: "ppin0001", type: "pin", rank: "a0", pos: [0, 0], link: "Rusty Flagon" }],
   });

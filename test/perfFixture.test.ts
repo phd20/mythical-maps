@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { buildPerfMap, PERF_FIXTURE } from "../scripts/make-perf-fixture.mjs";
+import { migrate } from "../src/core/parse";
 import { validateMap } from "../src/core/schema";
 
 const file = new URL(`../test-vault/Maps/${PERF_FIXTURE.name}`, import.meta.url);
@@ -23,8 +24,8 @@ describe("perf fixture (bead 8.1)", () => {
     expect(readFileSync(file, "utf8")).toBe(JSON.stringify(buildPerfMap(), null, 2) + "\n");
   });
 
-  it("validates against the v1 schema", () => {
-    const result = validateMap(raw);
+  it("validates against the current schema (after migration)", () => {
+    const result = validateMap(migrate(raw as Record<string, unknown>));
     expect(result.ok ? [] : result.issues).toEqual([]);
   });
 

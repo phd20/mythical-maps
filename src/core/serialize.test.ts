@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { migrate } from "./parse";
 import { validateMap, type Feature, type MapDocument } from "./schema";
 import { FEATURE_KEY_ORDER, STYLE_KEY_ORDER, sortFeatures, stringifyMap } from "./serialize";
 
@@ -28,7 +29,7 @@ const keysOf = (v: unknown): string[] => Object.keys(v as object);
 
 const baseMap = (features: Feature[] = []): MapDocument => ({
   type: "mythical-map",
-  version: 1,
+  version: 2,
   image: { path: "Maps/a.png", width: 4096, height: 3072 },
   features,
 });
@@ -134,7 +135,7 @@ function generateMap(rand: () => number): MapDocument {
   }
   return {
     type: "mythical-map",
-    version: 1,
+    version: 2,
     image: { path: "Maps/fixture.png", width: 1 + int(9000), height: 1 + int(9000) },
     viewport: maybe(() => ({ zoom: num(), center: pair() })),
     features,
@@ -152,7 +153,7 @@ describe("stringifyMap", () => {
       features: [],
       viewport: { zoom: 2, center: [-96, 128] },
       image: { height: 3072, width: 4096, path: "Maps/a.png" },
-      version: 1,
+      version: 2,
       type: "mythical-map",
     } as unknown as MapDocument;
     const out = JSON.parse(stringifyMap(map)) as Record<string, unknown>;
@@ -166,7 +167,7 @@ describe("stringifyMap", () => {
       features: [],
       viewport: { zoom: 2, center: [-96, 128] },
       image: { height: 3072, width: 4096, path: "Maps/a.png" },
-      version: 1,
+      version: 2,
       type: "mythical-map",
     };
     const withScale = { ...base, scale: { perPixel: 0.05, unit: "mi" } } as unknown as MapDocument;
@@ -282,7 +283,7 @@ describe("stringifyMap", () => {
   it("uses 2-space indent and ends with exactly one trailing newline", () => {
     const text = stringifyMap(baseMap());
     expect(text).toBe(
-      '{\n  "type": "mythical-map",\n  "version": 1,\n  "image": {\n    "path": "Maps/a.png",\n    "width": 4096,\n    "height": 3072\n  },\n  "features": []\n}\n',
+      '{\n  "type": "mythical-map",\n  "version": 2,\n  "image": {\n    "path": "Maps/a.png",\n    "width": 4096,\n    "height": 3072\n  },\n  "features": []\n}\n',
     );
     expect(text.endsWith("}\n")).toBe(true);
     expect(text.endsWith("\n\n")).toBe(false);
@@ -305,11 +306,12 @@ describe("stringifyMap", () => {
   it("is stable on test-vault/Maps/all-types.map", () => {
     const fixture = fileURLToPath(new URL("../../test-vault/Maps/all-types.map", import.meta.url));
     const raw = readFileSync(fixture, "utf8");
-    const map = parse(raw);
+    const map = parse(JSON.stringify(migrate(JSON.parse(raw) as Record<string, unknown>)));
     const once = stringifyMap(map);
     const twice = stringifyMap(parse(once));
     expect(twice).toBe(once);
     const original = JSON.parse(raw) as MapDocument;
-    expect(JSON.parse(once)).toEqual({ ...original, features: sortFeatures(original.features) });
+    // The fixture is a version-1 file: parsing migrates it, so the output is version 2.
+    expect(JSON.parse(once)).toEqual({ ...original, version: 2, features: sortFeatures(original.features) });
   });
 });

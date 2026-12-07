@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 import { crc32, FIXTURES, generateFixtureImages } from "../scripts/make-fixture-images.mjs";
+import { migrate } from "../src/core/parse";
 import { validateMap } from "../src/core/schema";
 
 const MAPS_DIR = fileURLToPath(new URL("../test-vault/Maps/", import.meta.url));
@@ -198,11 +199,11 @@ describe(".map fixtures", () => {
 
 // Cross-check: fixtures meant to be valid must pass the real schema (bead 2.2).
 
-describe("fixtures against the v1 schema", () => {
+describe("fixtures against the current schema (after migration)", () => {
   const dir = new URL("../test-vault/Maps/", import.meta.url);
   for (const name of ["all-types.map", "big-8k.map", "broken-links.map", "missing-image.map"]) {
     it(`${name} validates`, () => {
-      const result = validateMap(JSON.parse(readFileSync(new URL(name, dir), "utf8")));
+      const result = validateMap(migrate(JSON.parse(readFileSync(new URL(name, dir), "utf8")) as Record<string, unknown>));
       expect(result.ok ? [] : result.issues).toEqual([]);
     });
   }

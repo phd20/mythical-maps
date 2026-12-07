@@ -19,7 +19,7 @@ type Input = MockElement & { value: string; checked: boolean };
 const pin = (id: string, extra: Partial<Feature> = {}): Feature =>
   ({ id, type: "pin", rank: "a0", name: "Inn", pos: [1, 1], style: { iconColor: "#112233" }, ...extra }) as Feature;
 const doc = (features: Feature[]): MapDocument =>
-  ({ type: "mythical-map", version: 1, image: { path: "a.png", width: 10, height: 10 }, features }) as unknown as MapDocument;
+  ({ type: "mythical-map", version: 2, image: { path: "a.png", width: 10, height: 10 }, features }) as unknown as MapDocument;
 
 function setup(
   features: Feature[],

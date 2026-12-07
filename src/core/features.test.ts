@@ -42,7 +42,7 @@ function fixture(): MapDocument {
     { id: "lonely00", type: "pin", pos: [-3, 3], rank: r2, name: "Lonely" },
     { id: "river000", type: "path", polyline: [[-1, 1], [-2, 2]], rank: r3 },
   ];
-  return { type: "mythical-map", version: 1, image: { path: "m.png", width: 512, height: 512 }, features };
+  return { type: "mythical-map", version: 2, image: { path: "m.png", width: 512, height: 512 }, features };
 }
 
 const ids = (fs: Feature[]) => fs.map((f) => f.id);

@@ -269,7 +269,7 @@ describe("zoom limits and opening viewport", () => {
 describe("feature rendering (bead 4.3)", () => {
   const model = (features: Feature[]): MapDocument => ({
     type: "mythical-map",
-    version: 1,
+    version: 2,
     image: { path: "x.png", width: 512, height: 512 },
     features,
   });

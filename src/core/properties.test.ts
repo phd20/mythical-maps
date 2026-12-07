@@ -12,7 +12,7 @@ const spec = (type: Feature["type"], key: string) => {
 
 const pin = { id: "pinaaaaa", type: "pin", rank: "a0", pos: [1, 2], name: "Inn", style: { iconColor: "#112233" } } as Feature;
 const doc = (features: unknown[]): MapDocument =>
-  ({ type: "mythical-map", version: 1, image: { path: "a.png", width: 10, height: 10 }, features }) as MapDocument;
+  ({ type: "mythical-map", version: 2, image: { path: "a.png", width: 10, height: 10 }, features }) as MapDocument;
 
 describe("fieldsFor", () => {
   it("lists per-type fields", () => {

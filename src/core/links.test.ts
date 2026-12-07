@@ -46,7 +46,7 @@ const MAP_PATH = "Maps/Westmarch.map";
 function makeMap(): MapDocument {
   return {
     type: "mythical-map",
-    version: 1,
+    version: 2,
     image: { path: "Maps/westmarch.webp", width: 4096, height: 3072 },
     viewport: { center: [-96, 128], zoom: 2 },
     features: [

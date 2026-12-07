@@ -11,7 +11,7 @@ const r2 = rankAfter(r1);
 function fixture(): MapDocument {
   return {
     type: "mythical-map",
-    version: 1,
+    version: 2,
     image: { path: "maps/world.png", width: 4096, height: 3072 },
     features: [
       { id: "towns000", type: "folder", name: "Towns", rank: r1 },

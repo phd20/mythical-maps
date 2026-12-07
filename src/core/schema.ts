@@ -1,5 +1,5 @@
 /**
- * Map schema v1 (design D2, spec map-file "Feature model").
+ * Map schema v2 (design D2, spec map-file "Feature model").
  *
  * The zod schema checks the shape of a `.map` document; `checkFeatureRefs`
  * adds the cross-feature rules (unique ids, `parentId` names a folder, no
@@ -11,7 +11,7 @@
 import { z } from "zod";
 
 export const MAP_TYPE = "mythical-map" as const;
-export const CURRENT_VERSION = 1 as const;
+export const CURRENT_VERSION = 2 as const;
 
 /** 8-char id (`ids.ts`) or 24-char cuid2 (LegendKeeper compatibility). */
 export const FEATURE_ID_PATTERN = /^[a-z](?:[0-9a-z]{7}|[0-9a-z]{23})$/;
@@ -92,6 +92,8 @@ export const pinSchema = z.strictObject({
   type: z.literal("pin"),
   pos: z.tuple([z.number(), z.number()], { error: requiredError("pos") }),
   link: z.string().min(1).optional(),
+  /** Id of an entry in the map's `pinPresets`. An id that names no entry is allowed (shown as missing, never cleared). */
+  preset: z.string().min(1).optional(),
   style: pinStyleSchema.optional(),
 });
 
@@ -157,6 +159,18 @@ export const viewportSchema = z.strictObject({
   zoom: z.number(),
 });
 
+/**
+ * A named pin style kept in the map (spec map-file "Pin presets in the file").
+ * `style` may hold any subset of the pin style fields. `from` is the id of the
+ * library preset it was copied from; it is never checked against the library.
+ */
+export const pinPresetSchema = z.strictObject({
+  id: z.string({ error: requiredError("id") }).regex(FEATURE_ID_PATTERN, "id must match ^[a-z][0-9a-z]{7}$ (or a 24-char cuid2)"),
+  name: z.string({ error: requiredError("name") }).min(1, "name must not be empty"),
+  from: z.string().min(1).optional(),
+  style: pinStyleSchema.optional(),
+});
+
 /** Shape-only schema (no cross-feature checks). */
 const documentShapeSchema = z.strictObject({
   type: z.literal(MAP_TYPE, { error: "not a Mythical map (type must be \"mythical-map\")" }),
@@ -164,6 +178,7 @@ const documentShapeSchema = z.strictObject({
   image: imageSchema,
   scale: scaleSchema.optional(),
   viewport: viewportSchema.optional(),
+  pinPresets: z.array(pinPresetSchema).min(1, "pinPresets must not be empty (omit it instead)").optional(),
   features: z.array(featureSchema, { error: requiredError("features") }),
 });
 
@@ -175,6 +190,7 @@ export type FolderFeature = z.infer<typeof folderSchema>;
 export type Feature = z.infer<typeof featureSchema>;
 export type FeatureType = Feature["type"];
 export type PinStyle = z.infer<typeof pinStyleSchema>;
+export type PinPreset = z.infer<typeof pinPresetSchema>;
 export type LabelStyle = z.infer<typeof labelStyleSchema>;
 export type RegionStyle = z.infer<typeof regionStyleSchema>;
 export type PathStyle = z.infer<typeof pathStyleSchema>;
@@ -249,9 +265,28 @@ export function checkFeatureRefs(features: unknown): RefIssue[] {
   return issues;
 }
 
+/**
+ * Duplicate preset ids. A pin's `preset` that names no entry is NOT an issue:
+ * the map must still load, and the pin is shown with a missing preset.
+ */
+export function checkPresetRefs(presets: unknown): RefIssue[] {
+  if (!Array.isArray(presets)) return [];
+  const issues: RefIssue[] = [];
+  const seen = new Set<string>();
+  presets.forEach((p, index) => {
+    if (!isRecord(p) || typeof p.id !== "string") return;
+    if (seen.has(p.id)) {
+      issues.push({ path: ["pinPresets", index, "id"], message: `Duplicate preset id "${p.id}"` });
+      return;
+    }
+    seen.add(p.id);
+  });
+  return issues;
+}
+
 /** Full document schema: shape plus cross-feature checks. */
 export const mapDocumentSchema = documentShapeSchema.superRefine((doc, ctx) => {
-  for (const issue of checkFeatureRefs(doc.features)) {
+  for (const issue of [...checkFeatureRefs(doc.features), ...checkPresetRefs(doc.pinPresets)]) {
     ctx.addIssue({ code: "custom", path: issue.path, message: issue.message });
   }
 });
@@ -280,7 +315,8 @@ export function validateMap(input: unknown): ValidationResult {
     }
   }
   const features = isRecord(input) ? input.features : undefined;
-  for (const issue of checkFeatureRefs(features)) {
+  const presets = isRecord(input) ? input.pinPresets : undefined;
+  for (const issue of [...checkFeatureRefs(features), ...checkPresetRefs(presets)]) {
     issues.push({ path: pathToString(issue.path), message: issue.message });
   }
   if (issues.length > 0 || !shape.success) return { ok: false, issues };
