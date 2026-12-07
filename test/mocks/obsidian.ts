@@ -533,6 +533,31 @@ export class MockComponent<T = unknown> {
     this.value = value;
     await this.changeHandler?.(value);
   }
+  // Button components (`addButton`, `addExtraButton`).
+  buttonText = "";
+  icon = "";
+  tooltip = "";
+  clickHandler: (() => unknown) | undefined;
+  setButtonText(text: string): this {
+    this.buttonText = text;
+    return this;
+  }
+  setIcon(icon: string): this {
+    this.icon = icon;
+    return this;
+  }
+  setTooltip(tooltip: string): this {
+    this.tooltip = tooltip;
+    return this;
+  }
+  onClick(cb: () => unknown): this {
+    this.clickHandler = cb;
+    return this;
+  }
+  /** Test helper: simulate a click on a button component. */
+  async click(): Promise<void> {
+    await this.clickHandler?.();
+  }
 }
 
 export class Setting {
@@ -572,6 +597,12 @@ export class Setting {
   }
   addColorPicker(cb: (component: never) => unknown): this {
     return this.add("color", cb);
+  }
+  addButton(cb: (component: never) => unknown): this {
+    return this.add("button", cb);
+  }
+  addExtraButton(cb: (component: never) => unknown): this {
+    return this.add("extra-button", cb);
   }
 }
 

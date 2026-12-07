@@ -71,7 +71,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
   - Spec: pin-presets "Add the library to new maps"
   - Accept: with `seedNewMaps` on and a non-empty library the written file has the presets with `from`; otherwise it has no `pinPresets`; the file is written with `stringifyMap`; tests with the mock vault cover both settings
   - Verify: auto
-- [ ] 2.4 Settings tab: preset library editor and toggle (`obsidian/settingsTab.ts`)
+- [x] 2.4 Settings tab: preset library editor and toggle (`obsidian/settingsTab.ts`)
   - Depends: 2.1
   - Spec: pin-presets "Preset library"; plugin-settings "Settings tab"
   - Accept: the tab lists library presets with add, rename, edit (glyph with the existing icon suggestions, colour with the existing picker, shape, size) and delete; deleting changes no map; the "Add the library to new maps" toggle persists; an invalid colour shows an inline error and is not saved; DOM tests with the mock cover add, rename, delete and the toggle
