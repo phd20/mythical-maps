@@ -2,12 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TFile as ObsidianTFile } from "obsidian";
 import { App, Menu, Notice, TFile, type Command } from "./mocks/obsidian";
 import { parseMap } from "../src/core/parse";
+import { mergeSettings } from "../src/obsidian/settings";
 import {
   NEW_MAP_COMMAND_ID,
   NEW_MAP_COMMAND_NAME,
   createMapFromImage,
   createObsidianNewMapDeps,
   isImageFile,
+  newMapPresets,
   registerNewMapFromImage,
   type NewMapDeps,
 } from "../src/obsidian/newMapCommand";
@@ -183,5 +185,47 @@ describe("createObsidianNewMapDeps", () => {
     expect(app.workspace.leaves.flatMap((l) => l.opened.map((f) => f.path))).toEqual(["Maps/westmarch.map"]);
     expect(() => deps.notify("hi")).not.toThrow();
     expect(new Notice("x").message).toBe("x");
+  });
+});
+
+describe("new maps and the preset library (spec pin-presets \"Add the library to new maps\")", () => {
+  const library = [
+    { id: "lib00001", name: "Town", style: { iconGlyph: "castle" } },
+    { id: "lib00002", name: "Camp", style: {} },
+  ];
+  const settingsWith = (seedNewMaps: boolean) => mergeSettings({ presetLibrary: library, seedNewMaps });
+
+  it("copies every library preset into the new map, with new ids and from set, when the setting is on", async () => {
+    const { deps, created } = fakeDeps();
+    await createMapFromImage(image("Maps/westmarch.webp"), { ...deps, presets: () => newMapPresets(settingsWith(true)) });
+    const parsed = parseMap(created[0]!.data);
+    if (!parsed.ok) throw new Error("new map does not parse");
+    expect(parsed.map.pinPresets?.map((p) => [p.name, p.from])).toEqual([["Town", "lib00001"], ["Camp", "lib00002"]]);
+    expect(parsed.map.pinPresets?.some((p) => p.id === "lib00001")).toBe(false);
+    expect(parsed.map.pinPresets?.[0]?.style).toEqual({ iconGlyph: "castle" });
+    expect(created[0]!.data.indexOf('"pinPresets"')).toBeGreaterThan(created[0]!.data.indexOf('"viewport"'));
+  });
+
+  it("writes no pinPresets key when the setting is off", async () => {
+    const { deps, created } = fakeDeps();
+    await createMapFromImage(image("Maps/westmarch.webp"), { ...deps, presets: () => newMapPresets(settingsWith(false)) });
+    expect(created[0]!.data).not.toContain("pinPresets");
+  });
+
+  it("writes no pinPresets key when the library is empty, or when the deps give no presets", async () => {
+    const a = fakeDeps();
+    await createMapFromImage(image("Maps/a.webp"), { ...a.deps, presets: () => newMapPresets(mergeSettings({ seedNewMaps: true })) });
+    expect(a.created[0]!.data).not.toContain("pinPresets");
+    const b = fakeDeps();
+    await createMapFromImage(image("Maps/b.webp"), b.deps);
+    expect(b.created[0]!.data).not.toContain("pinPresets");
+  });
+
+  it("reads the setting when the map is made, through createObsidianNewMapDeps", () => {
+    let settings = settingsWith(false);
+    const deps = createObsidianNewMapDeps(new App() as never, () => settings);
+    expect(deps.presets?.()).toEqual([]);
+    settings = settingsWith(true);
+    expect(deps.presets?.()).toHaveLength(2);
   });
 });

@@ -66,7 +66,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
   - Spec: plugin-settings "Style resolution order"; map-file "Feature model"; pin-presets "Set a pin's preset in the form" (missing preset)
   - Accept: `createStyleResolver` passes the current map's preset lookup to `resolveStyle`, so a preset edit redraws every pin that uses it; a pin with an unknown preset id draws with its own style and the defaults and shows no error; the renderer is still re-rendered from the model only; tests cover a preset edit and a missing preset
   - Verify: auto
-- [ ] 2.3 "New map from image" adds the library when the setting is on (`obsidian/newMapCommand.ts`)
+- [x] 2.3 "New map from image" adds the library when the setting is on (`obsidian/newMapCommand.ts`)
   - Depends: 1.8, 2.1
   - Spec: pin-presets "Add the library to new maps"
   - Accept: with `seedNewMaps` on and a non-empty library the written file has the presets with `from`; otherwise it has no `pinPresets`; the file is written with `stringifyMap`; tests with the mock vault cover both settings

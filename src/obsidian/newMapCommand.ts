@@ -9,7 +9,10 @@
  */
 import { Notice, TFile, type App, type Plugin } from "obsidian";
 import { newMapDocument, newMapPath } from "../core/newMap";
+import { seedPresets } from "../core/presetLibrary";
+import type { PinPreset } from "../core/schema";
 import { stringifyMap } from "../core/serialize";
+import type { MythicalMapsSettings } from "./settings";
 import { MAP_EXTENSION } from "./constants";
 
 export const NEW_MAP_COMMAND_ID = "new-map-from-image";
@@ -35,6 +38,16 @@ export interface NewMapDeps {
   create(path: string, data: string): Promise<TFile>;
   open(file: TFile): Promise<void>;
   notify(message: string): void;
+  /** Presets to copy into the new map (spec pin-presets "Add the library to new maps"). Omitted: none. */
+  presets?(): readonly PinPreset[];
+}
+
+/**
+ * The presets a new map starts with: a copy of the whole library (new ids,
+ * `from` set) when `seedNewMaps` is on, else none.
+ */
+export function newMapPresets(settings: MythicalMapsSettings): PinPreset[] {
+  return settings.seedNewMaps ? seedPresets(settings.presetLibrary) : [];
 }
 
 /**
@@ -59,7 +72,7 @@ export async function createMapFromImage(image: TFile, deps: NewMapDeps): Promis
   const path = newMapPath(image.path, (p) => deps.exists(p), MAP_EXTENSION);
   let file: TFile;
   try {
-    file = await deps.create(path, stringifyMap(newMapDocument({ path: image.path, width, height })));
+    file = await deps.create(path, stringifyMap(newMapDocument({ path: image.path, width, height }, deps.presets?.() ?? [])));
   } catch (err) {
     console.error("Mythical Maps: could not create map", path, err);
     deps.notify(`Could not create ${path}.`);
@@ -83,8 +96,9 @@ export function readImageSizeFromVault(app: App, file: TFile): Promise<ImageSize
   });
 }
 
-export function createObsidianNewMapDeps(app: App): NewMapDeps {
+export function createObsidianNewMapDeps(app: App, getSettings?: () => MythicalMapsSettings): NewMapDeps {
   return {
+    ...(getSettings ? { presets: () => newMapPresets(getSettings()) } : {}),
     exists: (path) => app.vault.getAbstractFileByPath(path) !== null,
     readImageSize: (file) => readImageSizeFromVault(app, file),
     create: (path, data) => app.vault.create(path, data),
@@ -96,7 +110,11 @@ export function createObsidianNewMapDeps(app: App): NewMapDeps {
 }
 
 /** Register the command (when the active file is an image) and the file-menu item on images. */
-export function registerNewMapFromImage(plugin: Plugin, app: App, deps: NewMapDeps = createObsidianNewMapDeps(app)): void {
+export function registerNewMapFromImage(
+  plugin: Plugin,
+  app: App,
+  deps: NewMapDeps = createObsidianNewMapDeps(app),
+): void {
   plugin.addCommand({
     id: NEW_MAP_COMMAND_ID,
     name: NEW_MAP_COMMAND_NAME,
