@@ -18,7 +18,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
   - Spec: map-file "Feature model", "Pin presets in the file"
   - Accept: `CURRENT_VERSION` is 2; `pinPresetSchema` is `{ id, name (non-empty), from? (string), style? (pinStyleSchema) }`; the document schema takes an optional non-empty `pinPresets` array; the pin schema takes an optional `preset` string; a cross-check rejects duplicate preset ids with an error naming the id; a `preset` that names no entry is NOT an error; types `PinPreset` and `PinPresetStyle` are exported; existing tests that assert version 1 are updated; tests cover each map-file scenario (valid presets, duplicate ids, invalid colour, empty name, unknown preset reference loads)
   - Verify: auto
-- [ ] 1.2 Migration v1 to v2 and canonical serialization (`core/parse.ts`, `core/serialize.ts`)
+- [x] 1.2 Migration v1 to v2 and canonical serialization (`core/parse.ts`, `core/serialize.ts`)
   - Depends: 1.1
   - Spec: map-file "Versioning and migration", "Pin presets in the file", "Map scale"
   - Accept: `MIGRATIONS[1]` exists and changes only `version`; a v1 text parses to a v2 model with every feature unchanged; version 3 and `future-version.map` (99) still fail with the upgrade message; `stringifyMap` writes `version: 2`, puts `pinPresets` after `viewport` and before `features`, orders preset keys `id, name, from, style` and pin keys with `preset` placed after `link`, and omits `pinPresets` when empty or absent; property test `stringify(parse(stringify(m))) === stringify(m)` includes maps with presets; a map with no presets serializes exactly as a v2 map did before apart from `version`; the `scale` doc comment that says the version stays 1 is corrected

@@ -90,6 +90,37 @@ describe("parseMap", () => {
   });
 });
 
+describe("version 1 to 2 (spec map-file \"Versioning and migration\")", () => {
+  const v1 = () => ({ ...validDoc(), version: 1 });
+
+  it("loads a version-1 file as a version-2 model with every feature unchanged", () => {
+    const result = parseMap(text(v1()));
+    expect(result).toEqual({ ok: true, map: validDoc() });
+  });
+
+  it("changes only the version", () => {
+    const migrated = migrate(v1());
+    expect(migrated).toEqual({ ...v1(), version: 2 });
+  });
+
+  it("does not touch the input object", () => {
+    const doc = v1();
+    migrate(doc);
+    expect(doc).toEqual(v1());
+  });
+
+  it("still rejects version 3 with the upgrade message", () => {
+    const issues = expectFailure(text({ ...validDoc(), version: 3 }), "future-version");
+    expect(issues[0]?.message).toMatch(/version 3/);
+    expect(issues[0]?.message).toMatch(/Upgrade the Mythical Maps plugin/);
+  });
+
+  it("migrates a v1 file that has presets keys left out", () => {
+    const result = parseMap(text(v1()));
+    expect(result.ok && result.map.pinPresets).toBeUndefined();
+  });
+});
+
 describe("migrate", () => {
   it("has one migration, v1 to v2", () => {
     expect(CURRENT_VERSION).toBe(2);

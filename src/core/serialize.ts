@@ -8,7 +8,8 @@
  * The output is plain JSON, so `JSON.parse` reads it back to an equal object,
  * and serializing that again gives byte-identical text.
  *
- * Parsing text (and migration) lives in `parse.ts`.
+ * `pinPresets` goes after `viewport` and before `features`; a map with no
+ * presets has no such key. Parsing text (and migration) lives in `parse.ts`.
  */
 import {
   folderStyleSchema,
@@ -23,10 +24,11 @@ import {
 
 const INDENT = "  ";
 
-export const DOCUMENT_KEY_ORDER = ["type", "version", "image", "scale", "viewport", "features"] as const;
+export const DOCUMENT_KEY_ORDER = ["type", "version", "image", "scale", "viewport", "pinPresets", "features"] as const;
 export const IMAGE_KEY_ORDER = ["path", "width", "height"] as const;
 export const SCALE_KEY_ORDER = ["unit", "perPixel"] as const;
 export const VIEWPORT_KEY_ORDER = ["center", "zoom"] as const;
+export const PRESET_KEY_ORDER = ["id", "name", "from", "style"] as const;
 export const FEATURE_KEY_ORDER = [
   "id",
   "type",
@@ -39,6 +41,7 @@ export const FEATURE_KEY_ORDER = [
   "polygons",
   "polyline",
   "link",
+  "preset",
   "visibilityRange",
   "labelVisibility",
   "style",
@@ -101,10 +104,19 @@ function canonicalFeature(feature: Record<string, unknown>): Json {
   });
 }
 
+function canonicalPreset(preset: Record<string, unknown>): Json {
+  return canonicalObject(preset, PRESET_KEY_ORDER, {
+    style: (v) => (isRecord(v) ? canonicalObject(v, STYLE_KEY_ORDER.pin) : canonicalUnknown(v)),
+  });
+}
+
 /** Reorder a document into canonical key and feature order (as a plain JSON tree). */
 function canonicalDocument(map: MapDocument): Json {
-  const doc = map as unknown as Record<string, unknown>;
+  const raw = map as unknown as Record<string, unknown>;
+  // An empty preset list is never written: the key is omitted instead.
+  const doc = Array.isArray(raw.pinPresets) && raw.pinPresets.length === 0 ? { ...raw, pinPresets: undefined } : raw;
   return canonicalObject(doc, DOCUMENT_KEY_ORDER, {
+    pinPresets: (v) => (Array.isArray(v) ? v.map((p) => (isRecord(p) ? canonicalPreset(p) : canonicalUnknown(p))) : canonicalUnknown(v)),
     image: (v) => (isRecord(v) ? canonicalObject(v, IMAGE_KEY_ORDER) : canonicalUnknown(v)),
     scale: (v) => (isRecord(v) ? canonicalObject(v, SCALE_KEY_ORDER) : canonicalUnknown(v)),
     viewport: (v) => (isRecord(v) ? canonicalObject(v, VIEWPORT_KEY_ORDER) : canonicalUnknown(v)),

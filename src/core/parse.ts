@@ -24,7 +24,7 @@ export const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) 
 
 /**
  * Upgrade a raw document to `CURRENT_VERSION` by running each migration step
- * from its `version`. With no migrations (v1) it returns the input unchanged.
+ * from its `version`. A document already at `CURRENT_VERSION` is returned as is.
  */
 export function migrate(raw: Record<string, unknown>): Record<string, unknown> {
   let doc = raw;
