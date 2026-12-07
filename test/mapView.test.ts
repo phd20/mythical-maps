@@ -26,6 +26,8 @@ import {
   REDO_COMMAND_ID,
   SET_DEFAULT_VIEW_COMMAND_ID,
   SET_DEFAULT_VIEW_COMMAND_NAME,
+  MANAGE_PRESETS_COMMAND_ID,
+  MANAGE_PRESETS_TITLE,
   TOGGLE_LOCK_COMMAND_ID,
   UNDO_COMMAND_ID,
   UNLOCK_TITLE,
@@ -1057,5 +1059,31 @@ describe("map edit commands (bead 5.1)", () => {
     lock?.checkCallback?.(false);
     expect(view.isLocked).toBe(true);
     expect(undo?.checkCallback?.(true)).toBe(false);
+  });
+});
+
+describe("preset manager command (spec pin-presets \"Manage map presets\")", () => {
+  it("opens the manager for the active map, and only when a map is active", async () => {
+    const app = new App();
+    const plugin = new MythicalMapsPlugin(app as never, manifest);
+    await plugin.onload();
+    const command = (plugin as unknown as MockPlugin).commands.find((c) => c.id === MANAGE_PRESETS_COMMAND_ID);
+    expect(command?.name).toBe(MANAGE_PRESETS_TITLE);
+    expect(command?.checkCallback?.(true)).toBe(false);
+    const { view } = open("Maps/all-types.map", fixture("all-types.map"), app);
+    (app.workspace as unknown as { activeView: unknown }).activeView = view;
+    expect(command?.checkCallback?.(true)).toBe(true);
+    const before = Modal.opened.length;
+    command?.checkCallback?.(false);
+    expect(Modal.opened).toHaveLength(before + 1);
+    expect(Modal.opened.at(-1)?.constructor.name).toBe("PresetManagerModal");
+  });
+
+  it("tells the manager when the lock changes, so it can disable its controls", () => {
+    const { view } = open("Maps/all-types.map", fixture("all-types.map"));
+    let calls = 0;
+    view.onViewChange(() => calls++);
+    view.setLocked(true);
+    expect(calls).toBeGreaterThan(0);
   });
 });

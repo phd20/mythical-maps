@@ -100,6 +100,9 @@ import { confirmDelete } from "./deleteConfirmModal";
 import { ImageSuggestModal, vaultImageFiles } from "./imageSuggestModal";
 import { createLinkInteractions, linkOf, linkStatusOf } from "./linkActions";
 import type { NoteMapsLookup } from "./noteMaps";
+import { askDeleteMode } from "./deletePresetModal";
+import { IconSuggest } from "./iconSuggest";
+import { PresetManagerModal } from "./presetManagerModal";
 import { openScaleDialog, type ScaleMode, type ScaleRequest } from "./scaleModal";
 import { scaleFromCalibration, scaleFromWidth } from "../core/measure";
 import { readImageSizeFromVault, type ImageSize } from "./newMapCommand";
@@ -110,6 +113,8 @@ export const CHOOSE_IMAGE_TEXT = "Choose image…";
 export const UNDO_COMMAND_ID = "undo-map-edit";
 export const REDO_COMMAND_ID = "redo-map-edit";
 export const SET_SCALE_COMMAND_ID = "set-map-scale";
+export const MANAGE_PRESETS_COMMAND_ID = "manage-pin-presets";
+export const MANAGE_PRESETS_TITLE = "Manage pin presets";
 export const TOGGLE_LOCK_COMMAND_ID = "toggle-map-lock";
 export const LOCKED_NOTICE ="This map is locked. Unlock it to edit.";
 export const LOCK_TITLE = "Lock map";
@@ -325,6 +330,23 @@ export class MapView extends TextFileView {
 
   private library(): readonly LibraryPreset[] {
     return this.presetLibrary?.() ?? [];
+  }
+
+  /** Open the preset manager for this map (spec pin-presets "Manage map presets"). */
+  openPresetManager(): void {
+    if (!this.store) return;
+    new PresetManagerModal(this.app, {
+      map: () => this.store?.map ?? null,
+      library: () => this.library(),
+      locked: () => this.isLocked,
+      edit: (op) => this.edit(op),
+      chooseDeleteMode: (preset, usage) => askDeleteMode(this.app, preset.name, usage),
+      subscribe: (listener) => this.onViewChange(listener),
+      suggestIcons: (input, pick) => {
+        const suggest = new IconSuggest(this.app, input, pick);
+        return () => suggest.close();
+      },
+    }).open();
   }
 
   /** Stores a changed library in the settings; set by the plugin. Null: the library cannot change. */
@@ -844,6 +866,7 @@ export class MapView extends TextFileView {
     else this.store?.unlock();
     this.baseMap?.measure?.refresh();
     this.refreshLockUi();
+    this.emitChange();
   }
 
   toggleLock(): void {

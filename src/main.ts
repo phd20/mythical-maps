@@ -3,6 +3,8 @@ import { mergeSettings, type MythicalMapsSettings } from "./obsidian/settings";
 import { MythicalMapsSettingTab } from "./obsidian/settingsTab";
 import { MAP_EXTENSION, VIEW_TYPE_MAP } from "./obsidian/constants";
 import {
+  MANAGE_PRESETS_COMMAND_ID,
+  MANAGE_PRESETS_TITLE,
   MapView,
   REDO_COMMAND_ID,
   SET_DEFAULT_VIEW_COMMAND_ID,
@@ -103,6 +105,16 @@ export default class MythicalMapsPlugin extends Plugin {
         const view = activeMapView();
         if (!view?.canRedo) return false;
         if (!checking) view.redo();
+        return true;
+      },
+    });
+    this.addCommand({
+      id: MANAGE_PRESETS_COMMAND_ID,
+      name: MANAGE_PRESETS_TITLE,
+      checkCallback: (checking) => {
+        const view = activeMapView();
+        if (!view) return false;
+        if (!checking) view.openPresetManager();
         return true;
       },
     });

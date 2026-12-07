@@ -94,7 +94,7 @@ Bead conventions (for loop + beads implementation). Same rules as add-map-core-v
   - Spec: pin-presets "Save a pin's style as a preset"
   - Accept: a "Save as preset" button on a pin's form (disabled with a reason for a pin with no style and no preset, and while locked for the map scopes) opens a modal with a name and a scope (this map, the library, both); an empty name does not save and says a name is needed; "this map" runs `savePinAsPreset`; "library" adds a library entry and writes no map edit; "both" adds the library entry and sets `from` on the new map preset; tests cover each scope and the empty name
   - Verify: auto
-- [ ] 3.4 Preset manager: list, rename, edit, delete (`obsidian/presetManagerModal.ts`, `obsidian/deletePresetModal.ts`, `obsidian/panelView.ts`)
+- [x] 3.4 Preset manager: list, rename, edit, delete (`obsidian/presetManagerModal.ts`, `obsidian/deletePresetModal.ts`, `obsidian/panelView.ts`)
   - Depends: 1.5, 2.2
   - Spec: pin-presets "Manage map presets"
   - Accept: a button in the panel header and a command open the manager for the current map; each row shows name, glyph, colour, shape and size controls, the usage count and the library status; edits are `upsertPreset` ops (one undo step each); delete asks bake or unset only when `presetUsage` is above 0 and uses `deletePreset`; all controls are disabled with a reason while locked; the manager is built in the view's `ownerDocument`; tests cover rename, edit, both delete modes, an unused delete and lock

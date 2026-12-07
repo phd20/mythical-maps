@@ -27,6 +27,8 @@ export interface FeaturePanelHost {
   notify(message: string): void;
   /** Show the row's context menu (bead 5.6: Delete). */
   contextMenu?(id: string, event: MouseEvent): void;
+  /** Open the preset manager. Omitted: no button. */
+  openPresets?(): void;
 }
 
 export const PANEL_TITLE = "Features";
@@ -36,6 +38,7 @@ export const EMPTY_TEXT = "No features yet";
 export const HIDE_LABEL = "Hide";
 export const SHOW_LABEL = "Show";
 export const RENAME_LABEL = "Rename folder";
+export const PRESETS_LABEL = "Pin presets";
 
 const TYPE_ICONS: Record<FeatureType, string> = {
   pin: "map-pin",
@@ -81,6 +84,12 @@ export class FeaturePanel {
     add.setAttribute("aria-label", NEW_FOLDER_LABEL);
     setIcon(add, "folder-plus");
     add.addEventListener("click", () => this.createFolder());
+    if (this.host.openPresets) {
+      const presets = header.createEl("button", { cls: "mythical-map-panel-button mythical-map-panel-presets clickable-icon" });
+      presets.setAttribute("aria-label", PRESETS_LABEL);
+      setIcon(presets, "palette");
+      presets.addEventListener("click", () => this.host.openPresets?.());
+    }
     this.listEl = this.el.createDiv({ cls: "mythical-map-panel-list" });
     // Dropping on the empty area below the rows moves the feature to the end of the root.
     this.listEl.addEventListener("dragover", (evt) => {

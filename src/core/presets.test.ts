@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addPreset,
+  editedPreset,
   findPreset,
   listPresets,
   normalizeStyle,
@@ -230,5 +231,31 @@ describe("savePinAsPreset (spec pin-presets \"Save a pin's style as a preset\")"
     expect(err(styled({ style: { iconGlyph: "x" } }), "p0000001", "  ")).toMatch(/name/);
     expect(err(styled({}), "f0000001", "A")).toMatch(/only a pin/);
     expect(err(styled({}), "nope0000", "A")).toMatch(/does not exist/);
+  });
+});
+
+describe("editedPreset", () => {
+  it("renames with a trimmed name and keeps id, from and style", () => {
+    expect(editedPreset(CAMP, { name: "  Camp 2 " })).toEqual({ ...CAMP, name: "Camp 2" });
+    expect(editedPreset(TOWN, { name: "Village" })).toEqual({ ...TOWN, name: "Village" });
+  });
+
+  it("sets and clears style fields; clearing the last one drops the style", () => {
+    expect(editedPreset(TOWN, { style: { iconColor: "#111111" } }).style).toEqual({ iconGlyph: "castle", iconColor: "#111111" });
+    expect(editedPreset(TOWN, { style: { iconColor: undefined } }).style).toEqual({ iconGlyph: "castle" });
+    const cleared = editedPreset(TOWN, { style: { iconColor: undefined, iconGlyph: undefined } });
+    expect(cleared).not.toHaveProperty("style");
+  });
+
+  it("adds a style to a preset that has none, and does not change the input", () => {
+    const before = JSON.stringify(CAMP);
+    expect(editedPreset(CAMP, { style: { iconShape: "flag" } }).style).toEqual({ iconShape: "flag" });
+    expect(JSON.stringify(CAMP)).toBe(before);
+  });
+
+  it("round-trips through upsertPreset", () => {
+    const m = map([TOWN]);
+    const r = ok(upsertPreset(m, editedPreset(TOWN, { name: "Village", style: { iconSize: "small" } })));
+    expect(r.map.pinPresets?.[0]).toEqual({ id: TOWN.id, name: "Village", style: { iconGlyph: "castle", iconColor: "#C0392B", iconSize: "small" } });
   });
 });

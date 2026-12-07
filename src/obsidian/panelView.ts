@@ -131,6 +131,7 @@ export class MapPanelView extends ItemView {
         select: (id) => view.revealFeature(id),
         notify: (message) => view.notify(message),
         contextMenu: (id, event) => view.showFeatureMenu(id, event),
+        openPresets: () => view.openPresetManager(),
       },
       collapsed,
     );

@@ -169,3 +169,20 @@ export function savePinAsPreset(map: MapDocument, pinId: string, name: string, f
     },
   };
 }
+
+/** A change to a preset: a new name, and style fields to set (a string or enum value) or clear (`undefined`). */
+export interface PresetEdit {
+  name?: string;
+  style?: { [K in keyof PinStyle]?: PinStyle[K] | undefined };
+}
+
+/**
+ * The preset with `edit` applied, for an `upsertPreset` op. A style field set
+ * to `undefined` is cleared; the key order and `from` stay. The result is not
+ * checked here: `upsertPreset` validates it.
+ */
+export function editedPreset(preset: PinPreset, edit: PresetEdit): PinPreset {
+  const style = edit.style === undefined ? preset.style : normalizeStyle({ ...preset.style, ...edit.style });
+  const { style: _old, ...rest } = preset;
+  return { ...rest, ...(edit.name !== undefined ? { name: edit.name.trim() } : {}), ...(style ? { style } : {}) };
+}

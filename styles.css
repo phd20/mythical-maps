@@ -871,6 +871,38 @@
   display: none;
 }
 
+/* Preset manager dialog (the dialog carries mythical-map-view) */
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-field input[type="text"] {
+  width: 9em;
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-error {
+  flex-basis: 100%;
+  min-height: 0;
+  color: var(--text-error);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-usage,
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-status,
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-locked {
+  color: var(--text-muted);
+}
+
 .mythical-map-view.mythical-map-mode-pin .leaflet-container,
 .mythical-map-view.mythical-map-mode-label .leaflet-container,
 .mythical-map-view.mythical-map-mode-region .leaflet-container,

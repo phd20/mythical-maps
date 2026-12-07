@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { MockElement } from "./mocks/obsidian";
 import { MapStore, type ApplyResult } from "../src/core/document";
 import type { Feature, MapDocument } from "../src/core/schema";
-import { FeaturePanel, NEW_FOLDER_NAME, type FeaturePanelHost } from "../src/ui/featurePanel";
+import { FeaturePanel, NEW_FOLDER_NAME, PRESETS_LABEL, type FeaturePanelHost } from "../src/ui/featurePanel";
 import type { EditOp } from "../src/obsidian/mapView";
 
 // The shared mock element is minimal; add the few DOM members the panel touches.
@@ -113,5 +113,24 @@ describe("FeaturePanel", () => {
     t.store.lock();
     expect(t.panel.drop("pinZ", "towns", "inside")).toBe(false);
     expect(t.store.map.features.find((f) => f.id === "pinZ")?.parentId).toBeUndefined();
+  });
+});
+
+describe("FeaturePanel presets button", () => {
+  const make = (openPresets?: () => void) => {
+    const parent = new MockElement() as unknown as HTMLElement;
+    const panel = new FeaturePanel(parent, { edit: () => ({ ok: true }) as ApplyResult, select: () => {}, notify: () => {}, openPresets });
+    return (panel.el as unknown as MockElement).findAll((e) => e.attributes["aria-label"] === PRESETS_LABEL)[0];
+  };
+
+  it("has no button without a host that opens the manager", () => {
+    expect(make()).toBeUndefined();
+  });
+
+  it("opens the manager when clicked", () => {
+    let opened = 0;
+    const button = make(() => opened++);
+    button?.listeners.click?.forEach((cb) => cb({ type: "click" }));
+    expect(opened).toBe(1);
   });
 });
