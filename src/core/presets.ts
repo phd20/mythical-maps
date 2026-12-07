@@ -7,6 +7,8 @@
  * input. A preset's `style` may hold any subset of the pin style fields. A
  * pin's `preset` that names no preset is allowed and is never cleared here.
  */
+import type { StepOp } from "./document";
+import { getFeature } from "./features";
 import { newId } from "./ids";
 import { pinPresetSchema, type MapDocument, type PinFeature, type PinPreset, type PinStyle } from "./schema";
 import type { PresetLookup } from "./style";
@@ -122,4 +124,37 @@ export function removePreset(map: MapDocument, id: string, mode: RemoveMode): Pr
   const features = map.features.map((f) => (f.type === "pin" && f.preset === id ? releasePin(f, preset.style, mode) : f));
   const next = withPresets(map, (map.pinPresets ?? []).filter((p) => p.id !== id));
   return { ok: true, map: { ...next, features } };
+}
+
+export type SavePinResult = { ok: true; presetId: string; op: Extract<StepOp, { type: "upsertPreset" }> | { type: "batch"; ops: StepOp[] } } | { ok: false; error: string };
+
+/**
+ * "Save as preset" for a pin (spec pin-presets "Save a pin's style as a
+ * preset"). The new preset holds the pin's own stored style laid over the style
+ * of the preset the pin has now; plugin defaults and frontmatter overrides are
+ * not included. One `batch` adds it and points the pin at it with its own
+ * `style` cleared, so the pin looks the same. Refuses an empty name, a missing
+ * pin, a non-pin, and a pin with no stored style and no preset. `from` (the
+ * library id, for scope "both") is stored on the new preset.
+ */
+export function savePinAsPreset(map: MapDocument, pinId: string, name: string, from?: string): SavePinResult {
+  const pin = getFeature(map, pinId);
+  if (!pin) return { ok: false, error: `feature "${pinId}" does not exist` };
+  if (pin.type !== "pin") return { ok: false, error: "only a pin can be saved as a preset" };
+  const own = normalizeStyle(pin.style);
+  if (own === undefined && pin.preset === undefined) return { ok: false, error: "the pin has no style to save" };
+  const current = pin.preset === undefined ? undefined : findPreset(map, pin.preset)?.style;
+  const added = addPreset(map, { name, ...(from !== undefined ? { from } : {}), style: { ...current, ...own } });
+  if (!added.ok) return added;
+  return {
+    ok: true,
+    presetId: added.id,
+    op: {
+      type: "batch",
+      ops: [
+        { type: "upsertPreset", preset: (added.map.pinPresets ?? []).find((p) => p.id === added.id) as PinPreset },
+        { type: "update", id: pinId, patch: { preset: added.id, style: undefined } },
+      ],
+    },
+  };
 }

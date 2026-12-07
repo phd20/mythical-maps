@@ -8,8 +8,10 @@ import {
   presetUsage,
   removePreset,
   replacePreset,
+  savePinAsPreset,
   upsertPreset,
 } from "./presets";
+import { MapStore } from "./document";
 import { validateMap, type Feature, type MapDocument, type PinPreset } from "./schema";
 
 const TOWN: PinPreset = { id: "k3f9a2xq", name: "Town", style: { iconGlyph: "castle", iconColor: "#C0392B" } };
@@ -177,5 +179,56 @@ describe("removePreset", () => {
 
   it("fails for an unknown id", () => {
     expect(removePreset(m, "nope0000", "bake")).toEqual({ ok: false, error: 'preset "nope0000" does not exist' });
+  });
+});
+
+describe("savePinAsPreset (spec pin-presets \"Save a pin's style as a preset\")", () => {
+  const styled = (extra: Record<string, unknown>) => map([TOWN], [pin("p0000001", extra), pin("p0000002", { name: "Plain" }), { id: "f0000001", type: "folder", rank: "a1" } as Feature]);
+  const apply = (m: MapDocument, name: string, from?: string) => {
+    const r = savePinAsPreset(m, "p0000001", name, from);
+    if (!r.ok) throw new Error(r.error);
+    const store = new MapStore(m);
+    expect(store.apply(r.op).ok).toBe(true);
+    return { store, presetId: r.presetId };
+  };
+
+  it("saves a pin's own style as a preset and points the pin at it, in one undo step", () => {
+    const m = styled({ style: { iconGlyph: "skull", iconColor: "#111111" } });
+    const { store, presetId } = apply(m, "Dungeon");
+    expect(store.map.pinPresets?.at(-1)).toEqual({ id: presetId, name: "Dungeon", style: { iconGlyph: "skull", iconColor: "#111111" } });
+    const p = store.map.features.find((f) => f.id === "p0000001") as Record<string, unknown>;
+    expect(p.preset).toBe(presetId);
+    expect(p).not.toHaveProperty("style");
+    expect(validateMap(store.map).ok).toBe(true);
+    expect(store.undo()).toBe(true);
+    expect(store.map).toEqual(m);
+  });
+
+  it("lays the pin's own style over its current preset's style and leaves defaults out", () => {
+    const m = styled({ preset: TOWN.id, style: { iconColor: "#123456", iconSize: "small" } });
+    const { store } = apply(m, "Small town");
+    expect(store.map.pinPresets?.at(-1)?.style).toEqual({ iconGlyph: "castle", iconColor: "#123456", iconSize: "small" });
+  });
+
+  it("saves a pin that only has a preset", () => {
+    const m = styled({ preset: TOWN.id });
+    const { store } = apply(m, "Copy of town");
+    expect(store.map.pinPresets?.at(-1)?.style).toEqual(TOWN.style);
+  });
+
+  it("sets from for the scope \"both\"", () => {
+    const { store } = apply(styled({ style: { iconGlyph: "x" } }), "Camp", "lib00009");
+    expect(store.map.pinPresets?.at(-1)?.from).toBe("lib00009");
+  });
+
+  it("refuses a pin with no style and no preset, an empty name, a non-pin and an unknown id", () => {
+    const err = (m: MapDocument, id: string, name: string) => {
+      const r = savePinAsPreset(m, id, name);
+      return r.ok ? "" : r.error;
+    };
+    expect(err(styled({}), "p0000001", "A")).toMatch(/no style/);
+    expect(err(styled({ style: { iconGlyph: "x" } }), "p0000001", "  ")).toMatch(/name/);
+    expect(err(styled({}), "f0000001", "A")).toMatch(/only a pin/);
+    expect(err(styled({}), "nope0000", "A")).toMatch(/does not exist/);
   });
 });
