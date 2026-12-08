@@ -21,6 +21,15 @@
 import * as L from "leaflet";
 import { isAnimatedImage, isCacheableSize, levelFor, levelSizes, mayCacheImage } from "../core/imageCache";
 import type { Bounds } from "../core/frame";
+import { placeExactly, type PlacedOverlay, type PointLike } from "./subpixel";
+
+/** Exact placement (`subpixel.ts`): no whole-pixel jumps while the zoom eases out. */
+function exact<O extends L.ImageOverlay>(overlay: O): O {
+  placeExactly(overlay as unknown as PlacedOverlay<L.LatLng>, (el, point: PointLike) =>
+    L.DomUtil.setPosition(el as HTMLElement, point as unknown as L.Point),
+  );
+  return overlay;
+}
 
 /** Where the bytes of a cacheable image come from. */
 export interface ImageSource {
@@ -81,7 +90,7 @@ function elementOverlay(element: HTMLElement, bounds: Bounds): L.ImageOverlay {
       if (this._zoomAnimated) el.classList.add("leaflet-zoom-animated");
     },
   }) as unknown as new (element: HTMLElement, bounds: Bounds, options: L.ImageOverlayOptions) => L.ImageOverlay;
-  return new ElementOverlay(element, bounds, { interactive: false, pane: "tilePane" });
+  return exact(new ElementOverlay(element, bounds, { interactive: false, pane: "tilePane" }));
 }
 
 export function addImageLayer(map: L.Map, container: HTMLElement, options: ImageLayerOptions): ImageLayerHandle {
@@ -123,7 +132,7 @@ export function addImageLayer(map: L.Map, container: HTMLElement, options: Image
 
   const showImage = (): void => {
     release();
-    layer = L.imageOverlay(imageUrl, bounds, { interactive: false }).addTo(map);
+    layer = exact(L.imageOverlay(imageUrl, bounds, { interactive: false })).addTo(map);
   };
 
   /** Draw `image` into `canvas` at the image's size; false without a 2d context. */

@@ -12,7 +12,8 @@
  * - Zoom limits (bead 4.2, `zoomLimits.ts`): `maxZoom` is `z + 2`; `minZoom` is
  *   the zoom that fits the whole image, set once the container has a size and
  *   recomputed on every resize.
- * - Wheel and pinch zoom are continuous (bead 4.6, `smoothWheelZoom.ts`).
+ * - Wheel and pinch zoom are continuous (bead 4.6, `smoothWheelZoom.ts`). The
+ *   Layer points are rounded once (`subpixel.ts`), so nothing shakes as it ends.
  * - The first view is the saved `viewport` (zoom clamped to the limits), or a
  *   fit of the whole image when there is none.
  *
@@ -35,6 +36,7 @@ import { createFeatureRenderer, type FeatureInteractions, type IconProvider, typ
 import { installPopoutShim, type ShimLeaflet } from "./popoutShim";
 import { SizeGate } from "./sizeGate";
 import { attachSmoothWheelZoom } from "./smoothWheelZoom";
+import { useSubpixelView, type SubpixelMap } from "./subpixel";
 import { createMeasureLayer, type MeasureHandle, type MeasureHandlers } from "./measureLayer";
 import { createVisibilityRenderer } from "./visibility";
 import { clampZoom, maxZoomFor, viewportFrom, ZOOM_DELTA, ZOOM_SNAP, zoomLimits, type ZoomLimits } from "./zoomLimits";
@@ -120,6 +122,11 @@ export const mountBaseMap: MountBaseMap = (parent, options) => {
     // The ResizeObserver below replaces Leaflet's global window resize listener.
     trackResize: false,
   });
+  // Round layer points once (`subpixel.ts`): pins and the image do not shake as a wheel zoom ends.
+  useSubpixelView(
+    map as unknown as SubpixelMap<L.LatLng>,
+    () => container.ownerDocument.defaultView?.devicePixelRatio ?? 1,
+  );
   const wheelZoom = attachSmoothWheelZoom(map, container);
   const image = options.imageUrl
     ? addImageLayer(map, container, {
