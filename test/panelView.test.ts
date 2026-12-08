@@ -123,7 +123,7 @@ describe("panel differ count (spec pin-presets \"Update from library\")", () => 
     const badge = () => t.content.findAll((e) => e.classes.has("mythical-map-panel-differ"))[0]!;
     expect(badge().classes.has("is-hidden")).toBe(true);
     map.view.edit({ type: "upsertPreset", preset: PRESET });
-    expect(badge().text).toBe("1");
+    expect(badge().text).toBe("1 preset differs from the library · Review");
     expect(badge().classes.has("is-hidden")).toBe(false);
     // The library changes: the count follows after a style refresh.
     library = [{ id: "lib00001", name: "Town", style: { iconGlyph: "castle" } }];

@@ -888,6 +888,18 @@ describe("document store wiring (bead 5.1)", () => {
     expect(isTextInputTarget("input")).toBe(false);
   });
 
+  it("hides the Show map panel button in a pop-out window, where there is no sidebar", () => {
+    const panelActionStyle = (popout: boolean) => {
+      const { view } = open("Maps/all-types.map", fixture("all-types.map"));
+      view.isInPopout = () => popout;
+      view.load();
+      const actions = (view as unknown as { actions: Array<{ el: MockElement & { cssStyles: Record<string, string> } }> }).actions;
+      return actions[1]?.el.cssStyles.display;
+    };
+    expect(panelActionStyle(false)).toBe("");
+    expect(panelActionStyle(true)).toBe("none");
+  });
+
   it("the header lock action toggles the lock and reflects it; maps open unlocked and the lock is never saved", async () => {
     const { app, view, load, content } = open("Maps/all-types.map", fixture("all-types.map"));
     view.load();

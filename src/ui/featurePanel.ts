@@ -42,6 +42,7 @@ export const PRESETS_LABEL = "Pin presets";
 
 /** The label of the count badge: how many presets differ from the library. */
 export const differLabel = (count: number): string => `${count} ${count === 1 ? "preset differs" : "presets differ"} from the library`;
+export const DIFFER_REVIEW = "Review";
 
 const TYPE_ICONS: Record<FeatureType, string> = {
   pin: "map-pin",
@@ -73,7 +74,7 @@ export class FeaturePanel {
   /** Elements carrying drag markers, cleared when the drag ends. */
   private readonly marked = new Set<HTMLElement>();
   private destroyed = false;
-  /** The count of presets that differ from the library; hidden at zero. No popup, no notice. */
+  /** A line saying how many presets differ from the library; hidden at zero. No popup, no notice. */
   private readonly differEl: HTMLElement;
 
   constructor(
@@ -95,7 +96,9 @@ export class FeaturePanel {
       setIcon(presets, "palette");
       presets.addEventListener("click", () => this.host.openPresets?.());
     }
-    this.differEl = header.createSpan({ cls: "mythical-map-panel-differ is-hidden" });
+    // A line under the header, only while presets differ; it opens the manager, where Update is.
+    this.differEl = this.el.createEl("button", { cls: "mythical-map-panel-differ is-hidden" });
+    this.differEl.addEventListener("click", () => this.host.openPresets?.());
     this.listEl = this.el.createDiv({ cls: "mythical-map-panel-list" });
     // Dropping on the empty area below the rows moves the feature to the end of the root.
     this.listEl.addEventListener("dragover", (evt) => {
@@ -112,10 +115,9 @@ export class FeaturePanel {
   /** Show how many presets differ from the library (nothing at zero). */
   setDifferCount(count: number): void {
     this.differEl.toggleClass("is-hidden", count === 0);
-    this.differEl.setText(count === 0 ? "" : String(count));
-    if (count === 0) this.differEl.removeAttribute("aria-label");
-    else this.differEl.setAttribute("aria-label", differLabel(count));
+    this.differEl.setText(count === 0 ? "" : `${differLabel(count)} · ${DIFFER_REVIEW}`);
   }
+
 
   /** Re-render from the model. */
   update(map: MapDocument): void {

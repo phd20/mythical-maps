@@ -24,6 +24,8 @@ import {
   inheritedStyleValue,
   linkPatch,
   PRESET_KEY,
+  PRESET_LOCKED_REASON,
+  LIBRARY_OPTION_PREFIX,
   savePresetBlocker,
   presetOptions,
   presetPatch,
@@ -36,6 +38,7 @@ import {
 } from "../core/properties";
 import type { Feature, MapDocument } from "../core/schema";
 import { isValidHexColor } from "../core/style";
+import { useLibraryPreset, type LibraryPreset } from "../core/presetLibrary";
 import type { EditOp } from "../obsidian/mapView";
 
 export interface PropertiesFormHost {
@@ -53,6 +56,10 @@ export interface PropertiesFormHost {
   suggestIcons?(input: HTMLInputElement, pick: (name: string) => void): () => void;
   /** Open the "Save as preset" dialog for a pin. Omitted: no button. */
   savePreset?(pinId: string): void;
+  /** The preset library. Its presets the map has not copied yet are offered in the Preset list. Omitted: map presets only. */
+  libraryPresets?(): readonly LibraryPreset[];
+  /** True while the map is locked: the Preset list is then disabled, with the reason. Omitted: never disabled. */
+  locked?(): boolean;
 }
 
 export const PROPERTIES_TITLE = "Properties";
@@ -200,7 +207,12 @@ export class PropertiesForm {
     const chooseLink = spec.key === "link" ? this.host.chooseLink?.bind(this.host) : undefined;
     const chooseButton = chooseLink ? field.createEl("button", { cls: "mythical-map-props-choose", text: CHOOSE_LINK_LABEL }) : null;
 
-    const swatch = spec.kind === "color" ? this.buildSwatch(field, spec) : null;
+    const swatch = spec.kind === "color" ? this.buildSwatch(field, spec, () => commitSwatch()) : null;
+    const commitSwatch = (): void => {
+      if (!swatch) return;
+      input.value = swatch.value.toUpperCase();
+      this.commitField(spec, control, input.value);
+    };
     /** Show the colour `text` stands for; blank is the default, anything invalid leaves the swatch alone. */
     const paint = (text: string, f: Feature = feature) => {
       if (!swatch) return;
@@ -280,8 +292,13 @@ export class PropertiesForm {
     select.setAttribute("data-field-input", PRESET_KEY);
     const fill = (f: Feature): void => {
       select.empty();
-      for (const option of presetOptions(this.map, f)) select.createEl("option", { text: option.label }).value = option.value;
+      for (const option of presetOptions(this.map, f, this.host.libraryPresets?.() ?? [])) select.createEl("option", { text: option.label }).value = option.value;
       select.value = presetValue(f);
+      // A locked map refuses the change, so the list is off and says why.
+      const locked = this.host.locked?.() === true;
+      select.disabled = locked;
+      if (locked) select.setAttribute("title", PRESET_LOCKED_REASON);
+      else select.removeAttribute("title");
       syncSave(f);
     };
     const save = this.host.savePreset ? field.createEl("button", { cls: "mythical-map-props-save-preset", text: SAVE_PRESET_LABEL }) : null;
@@ -306,13 +323,31 @@ export class PropertiesForm {
       if (!current) return;
       this.clearError(control);
       if (select.value === presetValue(current)) return;
+      if (select.value.startsWith(LIBRARY_OPTION_PREFIX)) {
+        // A library preset is copied into the map, and the pin takes the copy, as one edit.
+        const used = this.map ? useLibraryPreset(this.map, this.host.libraryPresets?.() ?? [], select.value.slice(LIBRARY_OPTION_PREFIX.length)) : null;
+        if (!used || !used.ok) {
+          this.showError(control, used ? used.error : "No map is open.");
+          control.sync(current);
+          return;
+        }
+        const patch = { type: "update", id: current.id, patch: presetPatch(used.presetId) } as const;
+        const result = this.host.edit(used.op ? { type: "batch", ops: [used.op, patch] } : patch);
+        if (!result.ok) {
+          this.showError(control, result.error);
+          control.sync(current);
+        }
+        return;
+      }
       this.applyEdit(current.id, presetPatch(select.value), control);
     });
   }
 
-  private buildSwatch(field: HTMLElement, spec: FieldSpec): HTMLInputElement {
+  private buildSwatch(field: HTMLElement, spec: FieldSpec, commitOnBlur: () => void): HTMLInputElement {
     const swatch = field.createEl("input", { cls: "mythical-map-props-swatch" });
     swatch.type = "color";
+    // Leaving the picker commits the colour. This runs before trackFocus' blur sync, which would reset the text.
+    swatch.addEventListener("blur", commitOnBlur);
     swatch.setAttribute("data-field-input", `${spec.key}.picker`);
     swatch.setAttribute("aria-label", `Pick ${spec.label.toLowerCase()}`);
     this.trackFocus(swatch);

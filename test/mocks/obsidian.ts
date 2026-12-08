@@ -365,6 +365,11 @@ export class MockElement {
   }
   /** Set by the mock `setIcon`. */
   icon: string | null = null;
+  /** Inline styles set with `setCssStyles`. */
+  cssStyles: Record<string, string> = {};
+  setCssStyles(styles: Record<string, string>): void {
+    Object.assign(this.cssStyles, styles);
+  }
   createEl(tag: string, o?: MockElementInfo | string, callback?: (el: MockElement) => void): MockElement {
     const el = new MockElement(tag);
     const info = typeof o === "string" ? { cls: o } : (o ?? {});

@@ -275,8 +275,18 @@ export class MapView extends TextFileView {
     super.onload();
     this.lockActionEl = this.addAction("lock-open", LOCK_TITLE, () => this.toggleLock());
     this.refreshLockUi();
-    this.addAction("panel-right", SHOW_PANEL_TITLE, () => this.panelHost?.reveal());
+    // The panel is a sidebar of the main window; a pop-out window has none, so the button is hidden there.
+    const panelAction = this.addAction("panel-right", SHOW_PANEL_TITLE, () => this.panelHost?.reveal());
+    const syncPanelAction = (): void => panelAction.setCssStyles({ display: this.isInPopout() ? "none" : "" });
+    syncPanelAction();
+    this.registerEvent(this.app.workspace.on("layout-change", syncPanelAction));
     this.registerEvent(this.app.workspace.on("quit", (tasks) => tasks.add(() => this.flush())));
+  }
+
+  /** True when this view is in a pop-out window (its document belongs to another window than the main one). */
+  isInPopout(): boolean {
+    const win = this.containerEl?.ownerDocument?.defaultView;
+    return typeof window !== "undefined" && win != null && win !== window;
   }
 
   /** Bead 6.7: a pin to centre and select once the map is mounted ("Open map" in Find broken pins). */

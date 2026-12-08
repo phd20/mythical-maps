@@ -5,7 +5,6 @@ import type { RemoveMode } from "../src/core/presets";
 import { saveToLibrary, type LibraryPreset } from "../src/core/presetLibrary";
 import type { MapDocument, PinPreset } from "../src/core/schema";
 import {
-  BAD_COLOUR,
   LOCKED_REASON,
   NAME_NEEDED,
   NO_PRESETS_TEXT,
@@ -89,7 +88,7 @@ describe("PresetManagerModal (spec pin-presets \"Manage map presets\")", () => {
     const { row, field } = open(m, [{ id: "lib00001", name: "Town", style: { iconGlyph: "tent" } }]);
     expect(field(TOWN.id, "name").value).toBe("Town");
     expect(field(TOWN.id, "iconGlyph").value).toBe("castle");
-    expect(field(TOWN.id, "iconColor").value).toBe("#C0392B");
+    expect(field(TOWN.id, "iconColor").value).toBe("#c0392b");
     expect(field(TOWN.id, "iconShape").value).toBe("");
     const attr = (id: string, name: string) => row(id).findAll((e) => name in e.attributes)[0]!;
     expect(attr(TOWN.id, "data-preset-usage").text).toBe(usageLabel(2));
@@ -141,11 +140,35 @@ describe("PresetManagerModal (spec pin-presets \"Manage map presets\")", () => {
     expect(store.canUndo).toBe(false);
   });
 
-  it("refuses a bad colour with a message and changes nothing", () => {
-    const { set, errorOf, stored } = open(doc([TOWN]));
-    set(TOWN.id, "iconColor", "red");
-    expect(errorOf(TOWN.id)).toBe(BAD_COLOUR);
-    expect(stored(TOWN.id)).toEqual(TOWN);
+  it("uses a colour picker, not a text box, for the colour", () => {
+    const { field } = open(doc([TOWN]));
+    expect(field(TOWN.id, "iconColor").classes.has("mythical-map-preset-swatch")).toBe(true);
+    expect(field(TOWN.id, "iconColor").value).toBe("#c0392b");
+  });
+
+  it("commits a picked colour when the picker loses focus without a change event, once", () => {
+    const { field, fire, stored, store } = open(doc([TOWN]));
+    const picker = field(TOWN.id, "iconColor");
+    picker.value = "#00ff00";
+    fire(picker, "input");
+    fire(picker, "blur");
+    fire(picker, "blur");
+    expect(stored(TOWN.id)?.style).toEqual({ iconGlyph: "castle", iconColor: "#00FF00" });
+    expect(store.undo()).toBe(true);
+    expect(store.canUndo).toBe(false);
+  });
+
+  it("does not store the default colour when the picker is only focused and left", () => {
+    const { field, fire, stored } = open(doc([{ ...TOWN, style: { iconGlyph: "castle" } }]));
+    fire(field(TOWN.id, "iconColor"), "blur");
+    expect(stored(TOWN.id)?.style).toEqual({ iconGlyph: "castle" });
+  });
+
+  it("removes the colour with the Default button, which is off when no colour is set", () => {
+    const { action, click, stored } = open(doc([TOWN, { id: "p81mz0cd", name: "Camp" }]));
+    expect(action("p81mz0cd", "colourDefault")?.disabled).toBe(true);
+    click(action(TOWN.id, "colourDefault"));
+    expect(stored(TOWN.id)?.style).toEqual({ iconGlyph: "castle" });
   });
 
   it("deletes a used preset with the copy choice: pins keep the look, one undo restores", async () => {

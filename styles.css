@@ -871,15 +871,25 @@
   display: none;
 }
 
+/* A line under the panel header: how many presets differ from the library. It opens the manager. */
 .mythical-map-view .mythical-map-panel-differ {
-  flex: none;
-  min-width: 1.4em;
-  padding: 0 var(--size-2-2);
-  border-radius: var(--radius-m);
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: var(--size-2-2) var(--size-4-2);
+  border: none;
+  border-bottom: 1px solid var(--background-modifier-border);
+  border-radius: 0;
   background: var(--background-modifier-hover);
-  color: var(--text-muted);
+  box-shadow: none;
+  color: var(--text-normal);
   font-size: var(--font-ui-smaller);
-  text-align: center;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mythical-map-view .mythical-map-panel-differ:hover {
+  background: var(--background-modifier-active-hover);
 }
 
 .mythical-map-view .mythical-map-panel-differ.is-hidden {
@@ -896,33 +906,97 @@
 }
 
 /* Preset manager dialog (the dialog carries mythical-map-view) */
-.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-row {
+.mythical-map-view.mythical-map-preset-manager-frame {
+  width: min(900px, 94vw);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-list {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  flex-direction: column;
   gap: var(--size-4-2);
-  padding: var(--size-4-2) 0;
-  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-list > button {
+  align-self: flex-start;
+}
+
+/* One card for each preset: its fields on one line, then its facts and actions. */
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-row {
+  display: grid;
+  grid-template-columns: minmax(7em, 1.3fr) minmax(7em, 1.3fr) auto minmax(6em, 1fr) minmax(6em, 1fr);
+  align-items: end;
+  gap: var(--size-4-2) var(--size-4-3);
+  padding: var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
 }
 
 .mythical-map-view.mythical-map-preset-manager .mythical-map-preset-field {
   display: flex;
   flex-direction: column;
   gap: var(--size-2-1);
+  min-width: 0;
 }
 
-.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-field input[type="text"] {
-  width: 9em;
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-field label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-field input[type="text"],
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-field select {
+  width: 100%;
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-colour {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-swatch {
+  flex: none;
+  cursor: pointer;
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-colour-default {
+  font-size: var(--font-ui-smaller);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  padding-top: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-info {
+  display: flex;
+  gap: var(--size-4-3);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-3);
 }
 
 .mythical-map-view.mythical-map-preset-manager .mythical-map-preset-error {
-  flex-basis: 100%;
-  min-height: 0;
+  grid-column: 1 / -1;
   color: var(--text-error);
 }
 
-.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-usage,
-.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-status,
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-error:empty {
+  display: none;
+}
+
 .mythical-map-view.mythical-map-preset-manager .mythical-map-preset-locked {
   color: var(--text-muted);
 }

@@ -184,6 +184,19 @@ describe("pin preset field (spec pin-presets \"Set a pin's preset in the form\")
     expect(presetOptions(null, pinWith())).toEqual([{ value: "", label: "None" }]);
   });
 
+  it("lists library presets the map has no copy of, after the map's presets", () => {
+    const lib = [
+      { id: "lib00001", name: "Monster", style: {} },
+      { id: "lib00002", name: "Shop", style: {} },
+    ];
+    const map = { ...withPresets(pin), pinPresets: [{ id: "k3f9a2xq", name: "Town", from: "lib00002" }] } as MapDocument;
+    expect(presetOptions(map, pinWith(), lib)).toEqual([
+      { value: "", label: "None" },
+      { value: "k3f9a2xq", label: "Town" },
+      { value: "library:lib00001", label: "Monster (library)" },
+    ]);
+  });
+
   it("keeps a reference to a missing preset as an option, so it stays selected", () => {
     const options = presetOptions(withPresets(pin), pinWith({ preset: "gone0000" }));
     expect(options.at(-1)).toEqual({ value: "gone0000", label: "Missing preset (gone0000)" });

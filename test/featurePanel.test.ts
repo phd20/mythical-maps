@@ -143,17 +143,26 @@ describe("FeaturePanel differ count (spec pin-presets \"Update from library\")",
     return { panel, el };
   };
 
-  it("is hidden at zero and shows the count with a label otherwise", () => {
+  it("is hidden at zero and shows a line with the count otherwise", () => {
     const { panel, el } = make();
     expect(el().classes.has("is-hidden")).toBe(true);
     panel.setDifferCount(3);
     expect(el().classes.has("is-hidden")).toBe(false);
-    expect(el().text).toBe("3");
-    expect(el().attributes["aria-label"]).toBe(differLabel(3));
+    expect(el().text).toBe(`${differLabel(3)} · Review`);
     panel.setDifferCount(1);
-    expect(el().attributes["aria-label"]).toBe("1 preset differs from the library");
+    expect(el().text).toBe("1 preset differs from the library · Review");
     panel.setDifferCount(0);
     expect(el().classes.has("is-hidden")).toBe(true);
-    expect(el().attributes["aria-label"]).toBeUndefined();
+    expect(el().text).toBe("");
+  });
+
+  it("opens the preset manager when clicked", () => {
+    const parent = new MockElement() as unknown as HTMLElement;
+    let opened = 0;
+    const panel = new FeaturePanel(parent, { edit: () => ({ ok: true }) as ApplyResult, select: () => {}, notify: () => {}, openPresets: () => opened++ });
+    const line = (panel.el as unknown as MockElement).findAll((e) => e.classes.has("mythical-map-panel-differ"))[0]!;
+    panel.setDifferCount(2);
+    line.listeners.click?.forEach((cb) => cb({ type: "click" }));
+    expect(opened).toBe(1);
   });
 });

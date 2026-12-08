@@ -139,6 +139,8 @@ export class MapPanelView extends ItemView {
     );
     const form = new PropertiesForm(panel.el, {
       edit: (op) => view.edit(op),
+      libraryPresets: () => view.libraryPresets(),
+      locked: () => view.isLocked,
       suggestIcons: (input, pick) => {
         const suggest = new IconSuggest(this.app, input, pick);
         return () => suggest.close();

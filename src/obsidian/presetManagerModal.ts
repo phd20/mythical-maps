@@ -86,6 +86,8 @@ export class PresetManagerModal extends Modal {
     const { contentEl } = this;
     // `mythical-map-view` scopes the plugin's CSS; a dialog is outside the map view.
     contentEl.addClass("mythical-map-view", "mythical-map-preset-manager");
+    // The dialog frame is wider than the default, so a preset's fields fit on one line (the mock has no frame).
+    (this as { modalEl?: HTMLElement }).modalEl?.addClass("mythical-map-view", "mythical-map-preset-manager-frame");
     contentEl.empty();
     contentEl.createEl("h3", { text: PRESET_MANAGER_TITLE });
     this.messageEl = contentEl.createDiv({ cls: "mythical-map-preset-error mythical-map-preset-message" });
@@ -175,15 +177,36 @@ export class PresetManagerModal extends Modal {
       );
     }
 
-    const colour = field("iconColor", "Colour").createEl("input", { type: "text", placeholder: DEFAULT_STYLES.pin.iconColor });
-    colour.value = style.iconColor ?? "";
+    // A colour picker, with a button to go back to the default (no colour stored in the preset).
+    const colourField = field("iconColor", "Colour");
+    const colourBox = colourField.createDiv({ cls: "mythical-map-preset-colour" });
+    const colour = colourBox.createEl("input", { type: "color", cls: "mythical-map-preset-swatch" });
+    colour.value = (style.iconColor ?? DEFAULT_STYLES.pin.iconColor).toLowerCase();
     colour.disabled = locked;
-    colour.addEventListener("change", () => {
-      const value = colour.value.trim();
-      if (value === "") return commit({ style: { iconColor: undefined } });
-      if (!isValidHexColor(value)) return fail(BAD_COLOUR);
-      commit({ style: { iconColor: value.toUpperCase() } });
+    colour.setAttribute("aria-label", "Pick colour");
+    // The picker shows the default when nothing is stored, so only a pick may commit.
+    let picked = false;
+    colour.addEventListener("input", () => {
+      picked = true;
     });
+    const commitColour = (): void => {
+      if (!picked) return;
+      picked = false;
+      if (!isValidHexColor(colour.value)) return fail(BAD_COLOUR);
+      if (colour.value.toUpperCase() === (style.iconColor ?? "").toUpperCase()) return;
+      commit({ style: { iconColor: colour.value.toUpperCase() } });
+    };
+    // Some pickers send no change event when they close; leaving the picker commits too.
+    colour.addEventListener("change", () => {
+      picked = true;
+      commitColour();
+    });
+    colour.addEventListener("blur", commitColour);
+    const useDefault = colourBox.createEl("button", { text: DEFAULT_CHOICE_LABEL, cls: "mythical-map-preset-colour-default" });
+    useDefault.setAttribute("data-preset-action", "colourDefault");
+    useDefault.disabled = locked || style.iconColor === undefined;
+    useDefault.setAttribute("title", locked ? LOCKED_REASON : style.iconColor === undefined ? "No colour is set." : "Remove the colour from this preset.");
+    useDefault.addEventListener("click", () => commit({ style: { iconColor: undefined } }));
 
     const choices = <T extends string>(key: "iconShape" | "iconSize", label: string, values: readonly T[]): void => {
       const select = field(key, label).createEl("select", { cls: "dropdown" });
@@ -196,14 +219,18 @@ export class PresetManagerModal extends Modal {
     choices("iconShape", "Shape", ICON_SHAPES);
     choices("iconSize", "Size", ICON_SIZES);
 
+    // Second line of the card: what the preset does for the map, then its actions.
+    const footer = row.createDiv({ cls: "mythical-map-preset-footer" });
+    const info = footer.createDiv({ cls: "mythical-map-preset-info" });
     const usage = presetUsage(map, preset.id);
-    row.createSpan({ cls: "mythical-map-preset-usage", text: usageLabel(usage) }).setAttribute("data-preset-usage", String(usage));
+    info.createSpan({ cls: "mythical-map-preset-usage", text: usageLabel(usage) }).setAttribute("data-preset-usage", String(usage));
     const status = libraryStatus(preset, library);
-    const statusEl = row.createSpan({ cls: "mythical-map-preset-status", text: STATUS_LABELS[status] });
+    const statusEl = info.createSpan({ cls: "mythical-map-preset-status", text: STATUS_LABELS[status] });
     statusEl.setAttribute("data-preset-status", status);
+    const buttons = footer.createDiv({ cls: "mythical-map-preset-actions" });
 
     const action = (key: string, label: string, disabled: boolean, reason: string, run: () => void): void => {
-      const button = row.createEl("button", { text: label });
+      const button = buttons.createEl("button", { text: label });
       button.setAttribute("data-preset-action", key);
       button.disabled = disabled;
       if (disabled) button.setAttribute("title", reason);
@@ -215,7 +242,7 @@ export class PresetManagerModal extends Modal {
     const editsMap = findLibraryPreset(library, preset.from ?? "") === undefined;
     action("save-to-library", SAVE_TO_LIBRARY_LABEL, locked && editsMap, LOCKED_SAVE_REASON, () => this.saveToLibrary(preset));
 
-    const remove = row.createEl("button", { cls: "mod-warning", text: DELETE_LABEL });
+    const remove = buttons.createEl("button", { cls: "mod-warning", text: DELETE_LABEL });
     remove.setAttribute("data-preset-action", "delete");
     remove.disabled = locked;
     remove.addEventListener("click", () => void this.remove(preset));

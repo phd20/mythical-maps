@@ -27,6 +27,8 @@ function setup(
   chooseLink?: PropertiesFormHost["chooseLink"],
   suggestIcons?: PropertiesFormHost["suggestIcons"],
   savePreset?: PropertiesFormHost["savePreset"],
+  libraryPresets?: PropertiesFormHost["libraryPresets"],
+  locked?: PropertiesFormHost["locked"],
 ) {
   const store = new MapStore(doc(features));
   const ops: EditOp[] = [];
@@ -39,6 +41,8 @@ function setup(
     chooseLink,
     suggestIcons,
     savePreset,
+    libraryPresets,
+    locked,
   });
   store.subscribe((map) => form.update(map));
   form.update(store.map);
@@ -152,6 +156,27 @@ describe("PropertiesForm colour picker", () => {
     t.fire(swatch, "change");
     expect(t.ops).toHaveLength(1);
     expect(stored(t)).toBe("#FF0000");
+  });
+
+  it("commits a picked colour when the picker loses focus without a change event", () => {
+    const t = setup([pin("pinaaaaa")]);
+    const swatch = t.input("iconColor.picker");
+    swatch.value = "#ff0000";
+    t.fire(swatch, "input");
+    t.fire(swatch, "blur");
+    expect(t.ops).toHaveLength(1);
+    expect(stored(t)).toBe("#FF0000");
+    expect(t.input("iconColor").value).toBe("#FF0000");
+  });
+
+  it("makes one edit when change and then blur both arrive", () => {
+    const t = setup([pin("pinaaaaa")]);
+    const swatch = t.input("iconColor.picker");
+    swatch.value = "#ff0000";
+    t.fire(swatch, "input");
+    t.fire(swatch, "change");
+    t.fire(swatch, "blur");
+    expect(t.ops).toHaveLength(1);
   });
 
   it("follows typed colours and falls back to the default when emptied", () => {
@@ -463,5 +488,60 @@ describe("PropertiesForm Save as preset button (spec pin-presets \"Save a pin's 
     t.enter("iconColor", "#445566");
     expect(button(t)?.disabled).toBe(false);
     expect(button(t)?.attributes.title).toBeUndefined();
+  });
+});
+
+describe("PropertiesForm library presets in the Preset field", () => {
+  const LIB = [
+    { id: "lib00001", name: "Monster", style: { iconGlyph: "skull", iconColor: "#C0392B" } },
+    { id: "lib00002", name: "Shop", style: { iconColor: "#2E7D32" } },
+  ];
+  const optionValues = (t: ReturnType<typeof setup>) => t.input("preset").findAll((e) => e.tag === "option").map((o) => (o as Input).value);
+  const withLibrary = () => setup([pin("pinaaaaa", { style: undefined } as Partial<Feature>)], "pinaaaaa", undefined, undefined, undefined, () => LIB);
+
+  it("lists library presets even when the map has no presets", () => {
+    expect(optionValues(withLibrary())).toEqual(["", "library:lib00001", "library:lib00002"]);
+  });
+
+  it("copies the chosen library preset into the map and sets it on the pin as one edit", () => {
+    const t = withLibrary();
+    t.input("preset").value = "library:lib00001";
+    t.fire(t.input("preset"), "change");
+    expect(t.ops).toHaveLength(1);
+    expect(t.ops[0]).toMatchObject({ type: "batch" });
+    const copy = (t.store.map.pinPresets ?? [])[0];
+    expect(copy).toMatchObject({ name: "Monster", from: "lib00001", style: { iconGlyph: "skull", iconColor: "#C0392B" } });
+    expect(t.stored()).toMatchObject({ preset: copy?.id });
+    expect(optionValues(t)).toEqual(["", copy?.id, "library:lib00002"]);
+    expect(t.input("preset").value).toBe(copy?.id);
+  });
+
+  it("reuses a map copy instead of adding a second one", () => {
+    const t = withLibrary();
+    t.store.apply({ type: "upsertPreset", preset: { id: "map00001", name: "Monster", from: "lib00001" } as never });
+    expect(optionValues(t)).toEqual(["", "map00001", "library:lib00002"]);
+  });
+
+  it("refuses on a locked map and shows the error", () => {
+    const t = withLibrary();
+    t.store.lock();
+    t.input("preset").value = "library:lib00002";
+    t.fire(t.input("preset"), "change");
+    expect(t.store.map.pinPresets ?? []).toHaveLength(0);
+    expect(t.error("preset")).not.toBe("");
+  });
+});
+
+describe("PropertiesForm Preset list on a locked map", () => {
+  it("is disabled with the reason while the host says the map is locked, and works again after", () => {
+    let locked = true;
+    const t = setup([pin("pinaaaaa")], "pinaaaaa", undefined, undefined, undefined, undefined, () => locked);
+    const select = t.input("preset") as Input & { disabled: boolean };
+    expect(select.disabled).toBe(true);
+    expect(select.attributes.title).toContain("locked");
+    locked = false;
+    t.form.update(t.store.map);
+    expect(select.disabled).toBe(false);
+    expect(select.attributes.title).toBeUndefined();
   });
 });
