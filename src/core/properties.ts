@@ -10,6 +10,7 @@
  */
 import { DEFAULT_NAMES } from "./create";
 import type { FeaturePatch } from "./features";
+import type { LibraryPreset } from "./presetLibrary";
 import { splitLinktext } from "./links";
 import {
   BORDER_STYLES,
@@ -22,8 +23,9 @@ import {
   TEXT_EFFECTS,
   type Feature,
   type FeatureType,
+  type MapDocument,
 } from "./schema";
-import { isValidHexColor } from "./style";
+import { DEFAULT_STYLES, isValidHexColor } from "./style";
 
 export type FieldKind = "text" | "color" | "enum" | "number" | "boolean";
 
@@ -228,4 +230,75 @@ export function linkPatch(feature: Feature, linktext: string | null, heading?: s
 /** The `update` patch for a validated `visibilityRange`. */
 export function buildRangePatch(range: RangeValue | undefined): FeaturePatch {
   return { visibilityRange: range };
+}
+
+// --- pin preset field (spec pin-presets "Set a pin's preset in the form") ---
+
+/** The form key of the pin's preset dropdown. */
+export const PRESET_KEY = "preset";
+export const NO_PRESET_OPTION = "None";
+/** Option values of a library preset start with this; the rest is the library id. */
+export const LIBRARY_OPTION_PREFIX = "library:";
+export const LIBRARY_OPTION_SUFFIX = "library";
+
+export interface PresetOption {
+  /** The preset id, or "" for none. */
+  value: string;
+  label: string;
+}
+
+/**
+ * The choices of a pin's Preset dropdown: None, then the map's presets in
+ * order, then (only when the pin references an id the map does not have) that
+ * id as a missing preset, so it stays selected and is never cleared silently.
+ */
+export function presetOptions(map: MapDocument | null, feature: Feature, library: readonly LibraryPreset[] = []): PresetOption[] {
+  const options: PresetOption[] = [{ value: "", label: NO_PRESET_OPTION }];
+  const presets = map?.pinPresets ?? [];
+  for (const preset of presets) options.push({ value: preset.id, label: preset.name });
+  // Library presets the map has no copy of yet; choosing one copies it into the map.
+  const copied = new Set(presets.flatMap((p) => (p.from === undefined ? [] : [p.from])));
+  for (const entry of library) {
+    if (!copied.has(entry.id)) options.push({ value: `${LIBRARY_OPTION_PREFIX}${entry.id}`, label: `${entry.name} (${LIBRARY_OPTION_SUFFIX})` });
+  }
+  const current = feature.type === "pin" ? feature.preset : undefined;
+  if (current !== undefined && !presets.some((p) => p.id === current)) {
+    options.push({ value: current, label: `Missing preset (${current})` });
+  }
+  return options;
+}
+
+/** The pin's current preset id as dropdown text ("" for none). */
+export function presetValue(feature: Feature): string {
+  return feature.type === "pin" ? (feature.preset ?? "") : "";
+}
+
+/** The `update` patch for choosing `value` in the dropdown ("" clears the reference). Never touches `style`. */
+export function presetPatch(value: string): FeaturePatch {
+  return { [PRESET_KEY]: value === "" ? undefined : value };
+}
+
+/**
+ * What a blank style field falls back to: for a pin, the value from its preset
+ * when the map has that preset and it sets the field, else the plugin default
+ * (`DEFAULT_STYLES`); "" when there is none. The form shows it as a placeholder.
+ */
+export function inheritedStyleValue(map: MapDocument | null, feature: Feature, key: string): string {
+  if (feature.type === "pin" && feature.preset !== undefined) {
+    const style = (map?.pinPresets ?? []).find((p) => p.id === feature.preset)?.style as Record<string, unknown> | undefined;
+    if (style?.[key] !== undefined) return String(style[key]);
+  }
+  const value = (DEFAULT_STYLES[feature.type] as Record<string, unknown>)[key];
+  return value === undefined ? "" : String(value);
+}
+
+export const PRESET_LOCKED_REASON = "The map is locked. Unlock it to change a pin's preset.";
+
+export const SAVE_PRESET_NOTHING = "This pin has no style or preset to save.";
+
+/** Why "Save as preset" is not available for a feature, or null when it is. */
+export function savePresetBlocker(feature: Feature): string | null {
+  if (feature.type !== "pin") return "Only a pin can be saved as a preset.";
+  const hasStyle = feature.style !== undefined && Object.values(feature.style).some((v) => v !== undefined);
+  return hasStyle || feature.preset !== undefined ? null : SAVE_PRESET_NOTHING;
 }

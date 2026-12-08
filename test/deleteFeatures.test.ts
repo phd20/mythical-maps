@@ -14,7 +14,7 @@ import type { MapDocument } from "../src/core/schema";
 
 const MAP = JSON.stringify({
   type: "mythical-map",
-  version: 1,
+  version: 2,
   image: { path: "Maps/x.png", width: 100, height: 100 },
   features: [
     { id: "ftowns01", type: "folder", name: "Towns", rank: "a0" },

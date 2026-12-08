@@ -53,7 +53,7 @@ describe("note maps lookup", () => {
   it("re-renders views that link to a changed note (overrides off)", () => {
     const app = vault();
     const refreshed: string[] = [];
-    const map = { type: "mythical-map", version: 1, image: { path: "x.png", width: 1, height: 1 }, features: [pin("Westmarch")] } as MapDocument;
+    const map = { type: "mythical-map", version: 2, image: { path: "x.png", width: 1, height: 1 }, features: [pin("Westmarch")] } as MapDocument;
     const view = { styledMap: () => ({ map, path: MAP_PATH }), refreshStyles: () => refreshed.push("r") };
     const host = { registerEvent: () => {} };
     const nm = registerNoteMaps(host, app as unknown as ObsidianApp, () => mergeSettings(null), () => [view]);
@@ -189,7 +189,7 @@ describe("has-map indicator", () => {
   }
   const doc = { createElement: () => new FakeEl() };
   const icons = { has: () => true, set: () => {} };
-  const model = (features: Feature[]): MapDocument => ({ type: "mythical-map", version: 1, image: { path: "x.png", width: 8, height: 8 }, features });
+  const model = (features: Feature[]): MapDocument => ({ type: "mythical-map", version: 2, image: { path: "x.png", width: 8, height: 8 }, features });
   beforeEach(() => {
     featureLayers.length = 0;
   });

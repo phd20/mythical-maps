@@ -9,7 +9,7 @@ const folder = (id: string, rank: string, parentId?: string, isHidden?: boolean)
   ({ id, type: "folder", rank, name: id, ...(parentId ? { parentId } : {}), ...(isHidden ? { isHidden } : {}) }) as Feature;
 
 const map = (features: Feature[]): MapDocument =>
-  ({ type: "mythical-map", version: 1, image: { path: "a.png", width: 10, height: 10 }, features }) as unknown as MapDocument;
+  ({ type: "mythical-map", version: 2, image: { path: "a.png", width: 10, height: 10 }, features }) as unknown as MapDocument;
 
 const sample = map([
   pin("pinZ0000", "a2"),

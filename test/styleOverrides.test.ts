@@ -16,6 +16,7 @@ import {
   type StyledMapView,
 } from "../src/obsidian/styleOverrides";
 import { parseMap } from "../src/core/parse";
+import { presetStyleLookup } from "../src/core/presets";
 import { stringifyMap } from "../src/core/serialize";
 import { DEFAULT_STYLES, type ResolvedPinStyle } from "../src/core/style";
 import type { Feature, MapDocument, PinFeature } from "../src/core/schema";
@@ -26,7 +27,7 @@ const MAP_PATH = "Maps/test.map";
 
 const MAP_JSON = JSON.stringify({
   type: "mythical-map",
-  version: 1,
+  version: 2,
   image: { path: "Maps/x.png", width: 100, height: 100 },
   features: [
     { id: "pkeep001", type: "pin", rank: "a0", pos: [-10, 10], link: "The Keep", style: { iconColor: "#123456" } },
@@ -244,5 +245,59 @@ describe("plugin and map view wiring", () => {
     expect(renders).toHaveLength(2);
     expect(keepColor()).toBe("#AA2233");
     expect(app.vault.modified).toEqual([]);
+  });
+});
+
+describe("map presets in the resolver (spec plugin-settings \"Style resolution order\")", () => {
+  const reader = (app: App): FrontmatterReader => obsidianFrontmatterReader(app as never);
+  const TOWN = { id: "k3f9a2xq", name: "Town", style: { iconGlyph: "castle", iconColor: "#C0392B" } };
+
+  function presetMap(): MapDocument {
+    const map = testMap();
+    return {
+      ...map,
+      pinPresets: [TOWN],
+      features: map.features.map((f) =>
+        f.id === "pnone001" ? { ...f, preset: TOWN.id } : f.id === "pkeep001" ? { ...f, preset: TOWN.id } : f.id === "pinn0001" ? { ...f, preset: "gone0000" } : f,
+      ),
+    };
+  }
+  const resolveFor = (map: MapDocument, s = mergeSettings(null)) => {
+    const view = registerStyleOverrides({ registerEvent: () => {} }, vaultApp({}) as never, () => s, () => []).viewFor(MAP_PATH, map);
+    return (id: string) => view.resolveStyle?.(map.features.find((f) => f.id === id) as Feature) as ResolvedPinStyle;
+  };
+
+  it("draws a pin with its preset's style, and the pin's own style wins field by field", () => {
+    const resolve = resolveFor(presetMap());
+    expect(resolve("pnone001")).toEqual({ ...DEFAULT_STYLES.pin, iconGlyph: "castle", iconColor: "#C0392B" });
+    expect(resolve("pkeep001")).toEqual({ ...DEFAULT_STYLES.pin, iconGlyph: "castle", iconColor: "#123456" });
+  });
+
+  it("draws a pin whose preset is missing with its own style and the defaults, without error", () => {
+    expect(resolveFor(presetMap())("pinn0001")).toEqual(DEFAULT_STYLES.pin);
+  });
+
+  it("follows a preset edit: a new map gives a new look to every pin that uses it", () => {
+    const map = presetMap();
+    const edited: MapDocument = { ...map, pinPresets: [{ ...TOWN, style: { ...TOWN.style, iconColor: "#00FF00" } }] };
+    expect(resolveFor(edited)("pnone001").iconColor).toBe("#00FF00");
+    expect(resolveFor(map)("pnone001").iconColor).toBe("#C0392B");
+  });
+
+  it("uses the settings default pin style under the preset", () => {
+    const s = mergeSettings({ defaultPinStyle: { iconShape: "flag", iconSize: "small" } });
+    expect(resolveFor(presetMap(), s)("pnone001")).toMatchObject({ iconGlyph: "castle", iconShape: "flag", iconSize: "small" });
+  });
+
+  it("lets a frontmatter override win over the preset", () => {
+    const map = presetMap();
+    const resolve = createStyleResolver(settingsWith(COLOR_ON), reader(vaultApp(KEEP_FM)), MAP_PATH, presetStyleLookup(map));
+    const style = resolve(pin(map, "pkeep001")) as ResolvedPinStyle;
+    expect(style).toMatchObject({ iconColor: "#AA2233", iconGlyph: "castle" });
+  });
+
+  it("does not need a map: viewFor without one resolves as before", () => {
+    const view = registerStyleOverrides({ registerEvent: () => {} }, vaultApp({}) as never, () => mergeSettings(null), () => []).viewFor(MAP_PATH);
+    expect((view.resolveStyle?.(pin(presetMap(), "pnone001")) as ResolvedPinStyle)).toEqual(DEFAULT_STYLES.pin);
   });
 });

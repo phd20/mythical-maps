@@ -81,6 +81,7 @@ import {
   type WorkspaceLeaf,
 } from "obsidian";
 import { createFeatureOp, createShapeOp, type CreatableKind, type DrawableKind, type LatLngLike } from "../core/create";
+import { normalizeChoice, placementChoices, planSavePinPreset, saveToLibrary, type LibraryPreset, type PresetChoice, type SaveScope } from "../core/presetLibrary";
 import { descendantCount, featureCenter } from "../core/features";
 import { LOCKED_ERROR, MapStore, type ApplyResult, type Op } from "../core/document";
 import { parseMap, type ParseResult } from "../core/parse";
@@ -99,6 +100,10 @@ import { confirmDelete } from "./deleteConfirmModal";
 import { ImageSuggestModal, vaultImageFiles } from "./imageSuggestModal";
 import { createLinkInteractions, linkOf, linkStatusOf } from "./linkActions";
 import type { NoteMapsLookup } from "./noteMaps";
+import { askDeleteMode } from "./deletePresetModal";
+import { IconSuggest } from "./iconSuggest";
+import { askUpdateAll, askUpdateFromLibrary } from "./presetCompareModal";
+import { PresetManagerModal } from "./presetManagerModal";
 import { openScaleDialog, type ScaleMode, type ScaleRequest } from "./scaleModal";
 import { scaleFromCalibration, scaleFromWidth } from "../core/measure";
 import { readImageSizeFromVault, type ImageSize } from "./newMapCommand";
@@ -109,6 +114,8 @@ export const CHOOSE_IMAGE_TEXT = "Choose image…";
 export const UNDO_COMMAND_ID = "undo-map-edit";
 export const REDO_COMMAND_ID = "redo-map-edit";
 export const SET_SCALE_COMMAND_ID = "set-map-scale";
+export const MANAGE_PRESETS_COMMAND_ID = "manage-pin-presets";
+export const MANAGE_PRESETS_TITLE = "Manage pin presets";
 export const TOGGLE_LOCK_COMMAND_ID = "toggle-map-lock";
 export const LOCKED_NOTICE ="This map is locked. Unlock it to edit.";
 export const LOCK_TITLE = "Lock map";
@@ -191,6 +198,12 @@ export class MapView extends TextFileView {
   /** The active toolbar mode (bead 5.2); kept across re-renders, per view. */
   private mode: EditMode = "select";
   private toolbar: ToolbarHandle | null = null;
+  /**
+   * The preset the next new pin takes (spec pin-presets "Choose a preset when
+   * placing pins"): view state only, never saved, none by default. A library
+   * choice is copied into the map at the first placement, not when picked.
+   */
+  private presetChoice: PresetChoice | null = null;
   private selected: string | null = null;
   private selectionListeners = new Set<(id: string | null) => void>();
   /** The header lock toggle, once the view is loaded. */
@@ -262,8 +275,18 @@ export class MapView extends TextFileView {
     super.onload();
     this.lockActionEl = this.addAction("lock-open", LOCK_TITLE, () => this.toggleLock());
     this.refreshLockUi();
-    this.addAction("panel-right", SHOW_PANEL_TITLE, () => this.panelHost?.reveal());
+    // The panel is a sidebar of the main window; a pop-out window has none, so the button is hidden there.
+    const panelAction = this.addAction("panel-right", SHOW_PANEL_TITLE, () => this.panelHost?.reveal());
+    const syncPanelAction = (): void => panelAction.setCssStyles({ display: this.isInPopout() ? "none" : "" });
+    syncPanelAction();
+    this.registerEvent(this.app.workspace.on("layout-change", syncPanelAction));
     this.registerEvent(this.app.workspace.on("quit", (tasks) => tasks.add(() => this.flush())));
+  }
+
+  /** True when this view is in a pop-out window (its document belongs to another window than the main one). */
+  isInPopout(): boolean {
+    const win = this.containerEl?.ownerDocument?.defaultView;
+    return typeof window !== "undefined" && win != null && win !== window;
   }
 
   /** Bead 6.7: a pin to centre and select once the map is mounted ("Open map" in Find broken pins). */
@@ -311,6 +334,102 @@ export class MapView extends TextFileView {
   /** The current toolbar mode. */
   get editMode(): EditMode {
     return this.mode;
+  }
+
+  /** The library presets a pin can be placed with; set by the plugin from its settings. Null: no library. */
+  presetLibrary: (() => readonly LibraryPreset[]) | null = null;
+
+  private library(): readonly LibraryPreset[] {
+    return this.presetLibrary?.() ?? [];
+  }
+
+  /** Open the preset manager for this map (spec pin-presets "Manage map presets"). */
+  openPresetManager(): void {
+    if (!this.store) return;
+    new PresetManagerModal(this.app, {
+      map: () => this.store?.map ?? null,
+      library: () => this.library(),
+      locked: () => this.isLocked,
+      edit: (op) => this.edit(op),
+      chooseDeleteMode: (preset, usage) => askDeleteMode(this.app, preset.name, usage),
+      chooseUpdate: (preset, original) => askUpdateFromLibrary(this.app, preset, original),
+      confirmUpdateAll: (presets) => askUpdateAll(this.app, presets),
+      saveToLibrary: (preset) => this.savePresetToLibrary(preset.id),
+      subscribe: (listener) => this.onViewChange(listener),
+      suggestIcons: (input, pick) => {
+        const suggest = new IconSuggest(this.app, input, pick);
+        return () => suggest.close();
+      },
+    }).open();
+  }
+
+  /** The library presets, for the panel's count of presets that differ from it. */
+  libraryPresets(): readonly LibraryPreset[] {
+    return this.library();
+  }
+
+  /**
+   * "Save to library" for a map preset (spec pin-presets "Save to library").
+   * An existing entry takes the preset's style: only the library changes, so
+   * it works while locked. A new entry also sets `from` on the preset, a map
+   * edit that runs first, so a refusal leaves the library alone.
+   */
+  savePresetToLibrary(presetId: string): { ok: true } | { ok: false; error: string } {
+    const store = this.store;
+    const preset = store?.map.pinPresets?.find((p) => p.id === presetId);
+    if (!store || !preset) return { ok: false, error: `preset "${presetId}" does not exist` };
+    if (!this.saveLibrary) return { ok: false, error: "The library cannot be changed here." };
+    const saved = saveToLibrary(this.library(), preset);
+    if (saved.created) {
+      const result = this.edit({ type: "upsertPreset", preset: { ...preset, from: saved.from } });
+      if (!result.ok) return { ok: false, error: result.error === LOCKED_ERROR ? LOCKED_NOTICE : result.error };
+    }
+    this.saveLibrary(saved.library);
+    return { ok: true };
+  }
+
+  /** Stores a changed library in the settings; set by the plugin. Null: the library cannot change. */
+  saveLibrary: ((library: LibraryPreset[]) => void) | null = null;
+
+  /**
+   * "Save as preset" for a pin. The map edit runs first; the library changes
+   * only when it works, so a refusal (such as a locked map) changes neither.
+   */
+  savePinAsPreset(pinId: string, name: string, scope: SaveScope): { ok: true } | { ok: false; error: string } {
+    const store = this.store;
+    if (!store) return { ok: false, error: "No map is open" };
+    const plan = planSavePinPreset(store.map, this.library(), pinId, name, scope);
+    if (!plan.ok) return plan;
+    if (plan.library && !this.saveLibrary) return { ok: false, error: "The library cannot be changed here." };
+    if (plan.op) {
+      const result = this.edit(plan.op);
+      if (!result.ok) return { ok: false, error: result.error === LOCKED_ERROR ? LOCKED_NOTICE : result.error };
+    }
+    if (plan.library) this.saveLibrary?.(plan.library);
+    return { ok: true };
+  }
+
+  /** The preset choice for new pins, checked against the map and the library (an invalid one falls back to none). */
+  get activePreset(): PresetChoice | null {
+    return this.checkPresetChoice();
+  }
+
+  private checkPresetChoice(): PresetChoice | null {
+    if (this.viewState.kind !== "ok") return null;
+    this.presetChoice = normalizeChoice(this.viewState.map, this.library(), this.presetChoice);
+    return this.presetChoice;
+  }
+
+  /** Choose the preset for new pins (null: none). Writes nothing; works while locked. */
+  choosePreset(choice: PresetChoice | null): void {
+    this.presetChoice = choice;
+    this.refreshPresetChoices();
+  }
+
+  /** Rebuild the toolbar dropdown after the map or the library changed. */
+  refreshPresetChoices(): void {
+    this.checkPresetChoice();
+    this.toolbar?.refreshPresets();
   }
 
   /** The selected feature id, or null. */
@@ -423,7 +542,8 @@ export class MapView extends TextFileView {
   /** Create a pin or label at `pos` in the selected folder and select it. Returns the new id, or null if refused. */
   createFeatureAt(kind: CreatableKind, pos: LatLng): string | null {
     if (this.viewState.kind !== "ok") return null;
-    const result = this.edit(createFeatureOp(this.viewState.map, kind, pos, this.selected));
+    const op = createFeatureOp(this.viewState.map, kind, pos, this.selected, this.activePreset ?? undefined, this.library());
+    const result = this.edit(op);
     if (!result.ok || result.id === undefined) return null;
     this.setSelected(result.id);
     return result.id;
@@ -692,7 +812,7 @@ export class MapView extends TextFileView {
 
   // --- Bead 7.1: frontmatter style overrides (see styleOverrides.ts) ---
   /** Builds the renderer's `RenderView` (style resolver) for a map path; set by the plugin. Null draws plugin defaults. */
-  styleSource: ((mapPath: string) => RenderView) | null = null;
+  styleSource: ((mapPath: string, map: MapDocument) => RenderView) | null = null;
 
   /** The shown map and its path, or null outside the ok state. */
   styledMap(): { map: MapDocument; path: string } | null {
@@ -702,12 +822,15 @@ export class MapView extends TextFileView {
 
   /** Re-render features with freshly resolved styles (a linked note or the settings changed). Never writes. */
   refreshStyles(): void {
-    if (this.viewState.kind === "ok") this.baseMap?.render(this.viewState.map, this.renderView());
+    if (this.viewState.kind === "ok") this.baseMap?.render(this.viewState.map, this.renderView(this.viewState.map));
+    this.refreshPresetChoices(); // the library may have changed too
+    this.emitChange(); // the panel's count of differing presets follows the library
   }
 
-  private renderView(): RenderView {
+  /** `map` is the model being drawn: its pin presets are part of how a pin resolves its style. */
+  private renderView(map: MapDocument): RenderView {
     const path = this.file?.path;
-    const base: RenderView = this.styleSource && path ? this.styleSource(path) : {};
+    const base: RenderView = this.styleSource && path ? this.styleSource(path, map) : {};
     const lookup = this.noteMaps;
     const withMaps: RenderView = lookup && path ? { ...base, hasMap: (f) => lookup.forPin(f, path).length > 0 } : base;
     // Pins whose note or heading is missing get a badge; the link itself is never touched.
@@ -760,7 +883,7 @@ export class MapView extends TextFileView {
     const result = store.apply(op);
     if (!result.ok) {
       this.notify(result.error === LOCKED_ERROR ? LOCKED_NOTICE : result.error);
-      this.baseMap?.render(store.map, this.renderView());
+      this.baseMap?.render(store.map, this.renderView(store.map));
       return result;
     }
     this.requestSave();
@@ -783,6 +906,7 @@ export class MapView extends TextFileView {
     else this.store?.unlock();
     this.baseMap?.measure?.refresh();
     this.refreshLockUi();
+    this.emitChange();
   }
 
   toggleLock(): void {
@@ -849,8 +973,9 @@ export class MapView extends TextFileView {
       this.render(sameFrame && live ? live : undefined);
       return;
     }
-    baseMap.render(map, this.renderView());
+    baseMap.render(map, this.renderView(map));
     baseMap.measure?.refresh();
+    this.refreshPresetChoices();
     if (this.statusEl) this.fillStatus(this.statusEl, map);
     this.emitChange();
   }
@@ -945,7 +1070,7 @@ export class MapView extends TextFileView {
         },
         // Invalid geometry (too few vertices): put the layer back to what the model says.
         rejected: () => {
-          if (this.viewState.kind === "ok") this.baseMap?.render(this.viewState.map, this.renderView());
+          if (this.viewState.kind === "ok") this.baseMap?.render(this.viewState.map, this.renderView(this.viewState.map));
         },
       },
       ...(viewport ? { viewport } : {}),
@@ -956,11 +1081,16 @@ export class MapView extends TextFileView {
       icons: obsidianIcons,
       onMode: (mode) => this.setEditMode(mode),
       onFit: () => this.baseMap?.fit(),
+      presets: {
+        choices: () => placementChoices(this.viewState.kind === "ok" ? this.viewState.map : map, this.library()),
+        current: () => this.activePreset,
+        choose: (choice) => this.choosePreset(choice),
+      },
     });
     this.refreshModeUi();
     this.pushEditState();
     this.mountedImageKey = this.imageKey(map);
-    this.baseMap.render(map, this.renderView());
+    this.baseMap.render(map, this.renderView(map));
     if (!imageUrl) this.renderMissingImage(el, map.image.path);
     this.statusEl = el.createDiv({ cls: "mythical-map-status" });
     this.fillStatus(this.statusEl, map);

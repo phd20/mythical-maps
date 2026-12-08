@@ -1,6 +1,6 @@
 {
   "name": "mythical-maps",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "TTRPG map management for Obsidian: maps as first-class .map files, no code blocks in notes.",
   "main": "main.js",
   "private": true,
@@ -14,6 +14,7 @@
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
     "fixtures": "node scripts/make-fixture-images.mjs",
     "fixtures:perf": "node scripts/make-perf-fixture.mjs",
+    "fixtures:library": "node scripts/seed-test-library.mjs",
     "css": "node scripts/scope-leaflet-css.mjs"
   },
   "license": "MIT",

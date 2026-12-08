@@ -3,7 +3,8 @@ import { createFeatureOp, createShapeOp, creationParent, DEFAULT_NAMES, DEFAULT_
 import { MapStore } from "./document";
 import { children } from "./features";
 import { rankAfter, rankBefore } from "./ids";
-import { validateMap, type Feature, type MapDocument } from "./schema";
+import type { LibraryPreset } from "./presetLibrary";
+import { validateMap, type Feature, type MapDocument, type PinPreset } from "./schema";
 
 const r1 = rankBefore(null);
 const r2 = rankAfter(r1);
@@ -11,7 +12,7 @@ const r2 = rankAfter(r1);
 function fixture(): MapDocument {
   return {
     type: "mythical-map",
-    version: 1,
+    version: 2,
     image: { path: "Maps/x.png", width: 100, height: 100 },
     features: [
       { id: "towns000", type: "folder", name: "Towns", rank: r1 },
@@ -20,6 +21,65 @@ function fixture(): MapDocument {
     ],
   };
 }
+
+const TOWN = { id: "k3f9a2xq", name: "Town", style: { iconGlyph: "castle", iconColor: "#C0392B" } };
+const LIBRARY: LibraryPreset[] = [{ id: "lib00001", name: "Dungeon", style: { iconGlyph: "skull" } }];
+const withPresets = (presets: PinPreset[]): MapDocument => ({ ...fixture(), pinPresets: presets });
+
+describe("createFeatureOp with a preset (spec pin-presets \"Choose a preset when placing pins\")", () => {
+  it("references a map preset and stores no style", () => {
+    const op = createFeatureOp(withPresets([TOWN]), "pin", [-5, 6], null, { source: "map", id: TOWN.id });
+    expect(op).toEqual({ type: "insert", feature: { type: "pin", name: "New pin", pos: [-5, 6], preset: TOWN.id }, placement: { parentId: null } });
+  });
+
+  it("places three pins that all reference the preset", () => {
+    const store = new MapStore(withPresets([TOWN]));
+    for (let i = 0; i < 3; i++) store.apply(createFeatureOp(store.map, "pin", [-i, i], null, { source: "map", id: TOWN.id }));
+    const pins = store.map.features.filter((f) => f.type === "pin" && f.preset === TOWN.id);
+    expect(pins).toHaveLength(3);
+    expect(pins.every((p) => p.type === "pin" && p.style === undefined)).toBe(true);
+    expect(validateMap(store.map).ok).toBe(true);
+  });
+
+  it("ignores a map preset id the map does not have", () => {
+    const op = createFeatureOp(fixture(), "pin", [0, 0], null, { source: "map", id: "gone0000" });
+    expect(op.type).toBe("insert");
+    expect(op.type === "insert" && op.feature).not.toHaveProperty("preset");
+  });
+
+  it("copies a library preset in the same batch as the pin, so one undo removes both", () => {
+    const store = new MapStore(fixture());
+    const op = createFeatureOp(store.map, "pin", [-5, 6], null, { source: "library", id: "lib00001" }, LIBRARY);
+    expect(op.type).toBe("batch");
+    const result = store.apply(op);
+    expect(result.ok && result.id).toBeTruthy();
+    expect(store.map.pinPresets).toHaveLength(1);
+    expect(store.map.pinPresets?.[0]).toMatchObject({ name: "Dungeon", from: "lib00001", style: { iconGlyph: "skull" } });
+    const pin = store.map.features.find((f) => f.id === result.id);
+    expect(pin).toMatchObject({ type: "pin", preset: store.map.pinPresets?.[0]?.id });
+    expect(validateMap(store.map).ok).toBe(true);
+    expect(store.undo()).toBe(true);
+    expect(store.map).toEqual(fixture());
+  });
+
+  it("reuses a map preset that already came from the library", () => {
+    const m = withPresets([{ id: "d0000001", name: "Dungeon", from: "lib00001" }]);
+    const op = createFeatureOp(m, "pin", [0, 0], null, { source: "library", id: "lib00001" }, LIBRARY);
+    expect(op.type === "insert" && op.feature).toMatchObject({ preset: "d0000001" });
+  });
+
+  it("gives a plain insert for an unknown library preset, a label, or no choice", () => {
+    expect(createFeatureOp(fixture(), "pin", [0, 0], null, { source: "library", id: "gone0000" }, LIBRARY).type).toBe("insert");
+    const label = createFeatureOp(withPresets([TOWN]), "label", [0, 0], null, { source: "map", id: TOWN.id });
+    expect(label.type === "insert" && label.feature).not.toHaveProperty("preset");
+    expect(createFeatureOp(withPresets([TOWN]), "pin", [0, 0], null, undefined)).toEqual(createFeatureOp(fixture(), "pin", [0, 0], null));
+  });
+
+  it("keeps the target folder with a preset", () => {
+    const op = createFeatureOp(withPresets([TOWN]), "pin", [0, 0], "towns000", { source: "map", id: TOWN.id });
+    expect(op.type === "insert" && op.placement).toEqual({ parentId: "towns000" });
+  });
+});
 
 describe("creationParent", () => {
   it("is the root when nothing is selected or the id is unknown", () => {

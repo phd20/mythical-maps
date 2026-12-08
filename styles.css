@@ -860,6 +860,147 @@
   margin-left: 6px;
 }
 
+/* Preset dropdown for new pins: shown in Pin mode only */
+.mythical-map-view .mythical-map-preset-select {
+  height: 28px;
+  max-width: 160px;
+  margin-left: 4px;
+}
+
+.mythical-map-view .mythical-map-preset-select.is-hidden {
+  display: none;
+}
+
+/* A line under the panel header: how many presets differ from the library. It opens the manager. */
+.mythical-map-view .mythical-map-panel-differ {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: var(--size-2-2) var(--size-4-2);
+  border: none;
+  border-bottom: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mythical-map-view .mythical-map-panel-differ:hover {
+  background: var(--background-modifier-active-hover);
+}
+
+.mythical-map-view .mythical-map-panel-differ.is-hidden {
+  display: none;
+}
+
+.mythical-map-view.mythical-map-preset-compare .mythical-map-preset-columns {
+  display: flex;
+  gap: var(--size-4-4);
+}
+
+.mythical-map-view.mythical-map-preset-compare .mythical-map-preset-column {
+  flex: 1;
+}
+
+/* Preset manager dialog (the dialog carries mythical-map-view) */
+.mythical-map-view.mythical-map-preset-manager-frame {
+  width: min(900px, 94vw);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-list > button {
+  align-self: flex-start;
+}
+
+/* One card for each preset: its fields on one line, then its facts and actions. */
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-row {
+  display: grid;
+  grid-template-columns: minmax(7em, 1.3fr) minmax(7em, 1.3fr) auto minmax(6em, 1fr) minmax(6em, 1fr);
+  align-items: end;
+  gap: var(--size-4-2) var(--size-4-3);
+  padding: var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+  min-width: 0;
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-field label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-field input[type="text"],
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-field select {
+  width: 100%;
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-colour {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-swatch {
+  flex: none;
+  cursor: pointer;
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-colour-default {
+  font-size: var(--font-ui-smaller);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  padding-top: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-info {
+  display: flex;
+  gap: var(--size-4-3);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-3);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-error {
+  grid-column: 1 / -1;
+  color: var(--text-error);
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-error:empty {
+  display: none;
+}
+
+.mythical-map-view.mythical-map-preset-manager .mythical-map-preset-locked {
+  color: var(--text-muted);
+}
+
 .mythical-map-view.mythical-map-mode-pin .leaflet-container,
 .mythical-map-view.mythical-map-mode-label .leaflet-container,
 .mythical-map-view.mythical-map-mode-region .leaflet-container,

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { MockElement } from "./mocks/obsidian";
 import { MapStore, type ApplyResult } from "../src/core/document";
 import type { Feature, MapDocument } from "../src/core/schema";
-import { PropertiesForm, type PropertiesFormHost } from "../src/ui/propertiesForm";
+import { PropertiesForm, SAVE_PRESET_LABEL, type PropertiesFormHost } from "../src/ui/propertiesForm";
 import type { EditOp } from "../src/obsidian/mapView";
 
 // The shared mock element is minimal; add the few DOM members the form touches.
@@ -19,13 +19,16 @@ type Input = MockElement & { value: string; checked: boolean };
 const pin = (id: string, extra: Partial<Feature> = {}): Feature =>
   ({ id, type: "pin", rank: "a0", name: "Inn", pos: [1, 1], style: { iconColor: "#112233" }, ...extra }) as Feature;
 const doc = (features: Feature[]): MapDocument =>
-  ({ type: "mythical-map", version: 1, image: { path: "a.png", width: 10, height: 10 }, features }) as unknown as MapDocument;
+  ({ type: "mythical-map", version: 2, image: { path: "a.png", width: 10, height: 10 }, features }) as unknown as MapDocument;
 
 function setup(
   features: Feature[],
   selected: string | null = "pinaaaaa",
   chooseLink?: PropertiesFormHost["chooseLink"],
   suggestIcons?: PropertiesFormHost["suggestIcons"],
+  savePreset?: PropertiesFormHost["savePreset"],
+  libraryPresets?: PropertiesFormHost["libraryPresets"],
+  locked?: PropertiesFormHost["locked"],
 ) {
   const store = new MapStore(doc(features));
   const ops: EditOp[] = [];
@@ -37,6 +40,9 @@ function setup(
     },
     chooseLink,
     suggestIcons,
+    savePreset,
+    libraryPresets,
+    locked,
   });
   store.subscribe((map) => form.update(map));
   form.update(store.map);
@@ -150,6 +156,27 @@ describe("PropertiesForm colour picker", () => {
     t.fire(swatch, "change");
     expect(t.ops).toHaveLength(1);
     expect(stored(t)).toBe("#FF0000");
+  });
+
+  it("commits a picked colour when the picker loses focus without a change event", () => {
+    const t = setup([pin("pinaaaaa")]);
+    const swatch = t.input("iconColor.picker");
+    swatch.value = "#ff0000";
+    t.fire(swatch, "input");
+    t.fire(swatch, "blur");
+    expect(t.ops).toHaveLength(1);
+    expect(stored(t)).toBe("#FF0000");
+    expect(t.input("iconColor").value).toBe("#FF0000");
+  });
+
+  it("makes one edit when change and then blur both arrive", () => {
+    const t = setup([pin("pinaaaaa")]);
+    const swatch = t.input("iconColor.picker");
+    swatch.value = "#ff0000";
+    t.fire(swatch, "input");
+    t.fire(swatch, "change");
+    t.fire(swatch, "blur");
+    expect(t.ops).toHaveLength(1);
   });
 
   it("follows typed colours and falls back to the default when emptied", () => {
@@ -310,5 +337,211 @@ describe("PropertiesForm", () => {
     expect(t.input("name").value).toBe("Inn");
     t.form.setSelected("pinbbbbb");
     expect(t.input("name").value).toBe("Smithy");
+  });
+});
+
+describe("PropertiesForm preset field (spec pin-presets \"Set a pin's preset in the form\")", () => {
+  const TOWN = { id: "k3f9a2xq", name: "Town", style: { iconGlyph: "castle", iconColor: "#2E7D32" } };
+  const CAMP = { id: "p81mz0cd", name: "Camp" };
+  const setupWithPresets = (extra: Partial<Feature> = {}, presets: unknown[] = [TOWN, CAMP]) => {
+    const t = setup([pin("pinaaaaa", { style: undefined, ...extra })]);
+    // Add the presets through the store, as the plugin does; the form follows the model.
+    for (const preset of presets) t.store.apply({ type: "upsertPreset", preset: preset as never });
+    return t;
+  };
+  const optionsOf = (t: ReturnType<typeof setup>) =>
+    t.input("preset").findAll((e) => e.tag === "option").map((o) => ({ value: (o as Input).value, text: o.text }));
+
+  it("shows a Preset dropdown for a pin only, between Link and Icon", () => {
+    const t = setupWithPresets();
+    const keys = t.root.findAll((e) => e.attributes["data-field"] !== undefined).map((e) => e.attributes["data-field"]);
+    expect(keys.slice(0, 4)).toEqual(["name", "link", "preset", "iconGlyph"]);
+    const region = setup([{ id: "regaaaaa", type: "region", rank: "a0", polygon: [[0, 0], [0, 1], [1, 1]] } as Feature], "regaaaaa");
+    expect(() => region.input("preset")).toThrow();
+  });
+
+  it("lists None and the map's presets, with the current one selected", () => {
+    const t = setupWithPresets({ preset: "k3f9a2xq" } as Partial<Feature>);
+    expect(optionsOf(t)).toEqual([
+      { value: "", text: "None" },
+      { value: "k3f9a2xq", text: "Town" },
+      { value: "p81mz0cd", text: "Camp" },
+    ]);
+    expect(t.input("preset").value).toBe("k3f9a2xq");
+  });
+
+  it("applies a preset with one update op that sets only preset, and clears it with None", () => {
+    const t = setupWithPresets({ style: { iconColor: "#112233" } } as Partial<Feature>);
+    t.ops.length = 0;
+    t.input("preset").value = "p81mz0cd";
+    t.fire(t.input("preset"), "change");
+    expect(t.ops).toEqual([{ type: "update", id: "pinaaaaa", patch: { preset: "p81mz0cd" } }]);
+    expect(t.stored()).toMatchObject({ preset: "p81mz0cd", style: { iconColor: "#112233" } });
+    t.input("preset").value = "";
+    t.fire(t.input("preset"), "change");
+    expect(t.stored()).not.toHaveProperty("preset");
+    expect(t.stored()).toMatchObject({ style: { iconColor: "#112233" } });
+    expect(t.ops).toHaveLength(2);
+  });
+
+  it("makes no edit when the choice is unchanged", () => {
+    const t = setupWithPresets({ preset: "k3f9a2xq" } as Partial<Feature>);
+    t.ops.length = 0;
+    t.fire(t.input("preset"), "change");
+    expect(t.ops).toEqual([]);
+  });
+
+  it("shows the preset's values as placeholders and in the swatch when the fields are blank", () => {
+    const t = setupWithPresets({ preset: "k3f9a2xq" } as Partial<Feature>);
+    expect((t.input("iconColor") as unknown as { placeholder: string }).placeholder).toBe("#2E7D32");
+    expect((t.input("iconGlyph") as unknown as { placeholder: string }).placeholder).toBe("castle");
+    expect(t.input("iconColor.picker").value).toBe("#2e7d32");
+    expect(t.input("iconColor").value).toBe("");
+    // The pin's own colour wins in the field; the glyph placeholder still comes from the preset.
+    t.enter("iconColor", "#112233");
+    expect(t.input("iconColor").value).toBe("#112233");
+    expect((t.input("iconGlyph") as unknown as { placeholder: string }).placeholder).toBe("castle");
+  });
+
+  it("updates the placeholders when the preset changes, and falls back to the default for None", () => {
+    const t = setupWithPresets();
+    const glyph = () => (t.input("iconGlyph") as unknown as { placeholder: string }).placeholder;
+    expect(glyph()).toBe("map-pin");
+    t.input("preset").value = "k3f9a2xq";
+    t.fire(t.input("preset"), "change");
+    expect(glyph()).toBe("castle");
+    t.input("preset").value = "";
+    t.fire(t.input("preset"), "change");
+    expect(glyph()).toBe("map-pin");
+  });
+
+  it("names the inherited value in the Default option of an enum field", () => {
+    const t = setupWithPresets({ preset: "k3f9a2xq" } as Partial<Feature>);
+    const first = t.input("iconShape").findAll((e) => e.tag === "option")[0];
+    expect(first?.text).toBe("Default (pin)");
+  });
+
+  it("shows a missing preset and keeps it until the user changes it", () => {
+    const t = setupWithPresets({ preset: "gone0000" } as Partial<Feature>);
+    expect(optionsOf(t).at(-1)).toEqual({ value: "gone0000", text: "Missing preset (gone0000)" });
+    expect(t.input("preset").value).toBe("gone0000");
+    expect(t.stored()).toMatchObject({ preset: "gone0000" });
+    // Another edit does not clear it.
+    t.enter("name", "Tavern");
+    expect(t.stored()).toMatchObject({ preset: "gone0000", name: "Tavern" });
+    // Choosing a real preset replaces it, and the missing option goes.
+    t.input("preset").value = "k3f9a2xq";
+    t.fire(t.input("preset"), "change");
+    expect(t.stored()).toMatchObject({ preset: "k3f9a2xq" });
+    expect(optionsOf(t).map((o) => o.value)).toEqual(["", "k3f9a2xq", "p81mz0cd"]);
+  });
+
+  it("follows model changes made elsewhere: a deleted preset becomes missing, undo restores it", () => {
+    const t = setupWithPresets({ preset: "k3f9a2xq" } as Partial<Feature>);
+    t.store.apply({ type: "upsertPreset", preset: { ...TOWN, name: "Village" } });
+    expect(optionsOf(t)[1]?.text).toBe("Village");
+    t.store.apply({ type: "deletePreset", id: "k3f9a2xq", mode: "unset" });
+    expect(t.input("preset").value).toBe("");
+    t.store.undo();
+    expect(t.input("preset").value).toBe("k3f9a2xq");
+  });
+
+  it("keeps the stored preset and shows the reason when the edit is refused (locked map)", () => {
+    const t = setupWithPresets({ preset: "k3f9a2xq" } as Partial<Feature>);
+    t.store.lock();
+    t.input("preset").value = "p81mz0cd";
+    t.fire(t.input("preset"), "change");
+    expect(t.stored()).toMatchObject({ preset: "k3f9a2xq" });
+    expect(t.error("preset")).not.toBe("");
+    expect(t.input("preset").value).toBe("k3f9a2xq");
+  });
+});
+
+describe("PropertiesForm Save as preset button (spec pin-presets \"Save a pin's style as a preset\")", () => {
+  const button = (t: ReturnType<typeof setup>) =>
+    t.root.findAll((e) => e.tag === "button" && e.text === SAVE_PRESET_LABEL)[0] as (MockElement & { disabled: boolean }) | undefined;
+
+  it("has no button without a host that can save", () => {
+    expect(button(setup([pin("pinaaaaa")]))).toBeUndefined();
+  });
+
+  it("asks the host to save the selected pin when clicked", () => {
+    const asked: string[] = [];
+    const t = setup([pin("pinaaaaa")], "pinaaaaa", undefined, undefined, (id) => asked.push(id));
+    expect(button(t)?.disabled).toBe(false);
+    t.fire(button(t)!, "click");
+    expect(asked).toEqual(["pinaaaaa"]);
+  });
+
+  it("is disabled with a reason for a pin with no style and no preset, and does nothing when clicked", () => {
+    const asked: string[] = [];
+    const t = setup([pin("pinaaaaa", { style: undefined })], "pinaaaaa", undefined, undefined, (id) => asked.push(id));
+    expect(button(t)?.disabled).toBe(true);
+    expect(button(t)?.attributes.title).toMatch(/no style or preset/);
+    t.fire(button(t)!, "click");
+    expect(asked).toEqual([]);
+  });
+
+  it("is enabled for a pin that only has a preset, and follows model changes", () => {
+    const t = setup([pin("pinaaaaa", { style: undefined })], "pinaaaaa", undefined, undefined, () => {});
+    expect(button(t)?.disabled).toBe(true);
+    t.enter("iconColor", "#445566");
+    expect(button(t)?.disabled).toBe(false);
+    expect(button(t)?.attributes.title).toBeUndefined();
+  });
+});
+
+describe("PropertiesForm library presets in the Preset field", () => {
+  const LIB = [
+    { id: "lib00001", name: "Monster", style: { iconGlyph: "skull", iconColor: "#C0392B" } },
+    { id: "lib00002", name: "Shop", style: { iconColor: "#2E7D32" } },
+  ];
+  const optionValues = (t: ReturnType<typeof setup>) => t.input("preset").findAll((e) => e.tag === "option").map((o) => (o as Input).value);
+  const withLibrary = () => setup([pin("pinaaaaa", { style: undefined } as Partial<Feature>)], "pinaaaaa", undefined, undefined, undefined, () => LIB);
+
+  it("lists library presets even when the map has no presets", () => {
+    expect(optionValues(withLibrary())).toEqual(["", "library:lib00001", "library:lib00002"]);
+  });
+
+  it("copies the chosen library preset into the map and sets it on the pin as one edit", () => {
+    const t = withLibrary();
+    t.input("preset").value = "library:lib00001";
+    t.fire(t.input("preset"), "change");
+    expect(t.ops).toHaveLength(1);
+    expect(t.ops[0]).toMatchObject({ type: "batch" });
+    const copy = (t.store.map.pinPresets ?? [])[0];
+    expect(copy).toMatchObject({ name: "Monster", from: "lib00001", style: { iconGlyph: "skull", iconColor: "#C0392B" } });
+    expect(t.stored()).toMatchObject({ preset: copy?.id });
+    expect(optionValues(t)).toEqual(["", copy?.id, "library:lib00002"]);
+    expect(t.input("preset").value).toBe(copy?.id);
+  });
+
+  it("reuses a map copy instead of adding a second one", () => {
+    const t = withLibrary();
+    t.store.apply({ type: "upsertPreset", preset: { id: "map00001", name: "Monster", from: "lib00001" } as never });
+    expect(optionValues(t)).toEqual(["", "map00001", "library:lib00002"]);
+  });
+
+  it("refuses on a locked map and shows the error", () => {
+    const t = withLibrary();
+    t.store.lock();
+    t.input("preset").value = "library:lib00002";
+    t.fire(t.input("preset"), "change");
+    expect(t.store.map.pinPresets ?? []).toHaveLength(0);
+    expect(t.error("preset")).not.toBe("");
+  });
+});
+
+describe("PropertiesForm Preset list on a locked map", () => {
+  it("is disabled with the reason while the host says the map is locked, and works again after", () => {
+    let locked = true;
+    const t = setup([pin("pinaaaaa")], "pinaaaaa", undefined, undefined, undefined, undefined, () => locked);
+    const select = t.input("preset") as Input & { disabled: boolean };
+    expect(select.disabled).toBe(true);
+    expect(select.attributes.title).toContain("locked");
+    locked = false;
+    t.form.update(t.store.map);
+    expect(select.disabled).toBe(false);
+    expect(select.attributes.title).toBeUndefined();
   });
 });

@@ -11,6 +11,7 @@ import {
   regionPathOptions,
   type IconProvider,
 } from "../src/ui/featureRenderer";
+import { migrate } from "../src/core/parse";
 import { validateMap, type Feature, type MapDocument } from "../src/core/schema";
 import { DEFAULT_STYLES } from "../src/core/style";
 
@@ -63,7 +64,7 @@ function setup() {
 }
 
 function model(features: Feature[]): MapDocument {
-  return { type: "mythical-map", version: 1, image: { path: "x.png", width: 256, height: 256 }, features };
+  return { type: "mythical-map", version: 2, image: { path: "x.png", width: 256, height: 256 }, features };
 }
 
 const asMock = (l: L.Layer | undefined) => l as unknown as MockFeatureLayer;
@@ -341,7 +342,7 @@ describe("labelVisibility", () => {
 describe("all-types fixture", () => {
   it("draws every non-folder feature at its stored coordinates", () => {
     const text = readFileSync(fileURLToPath(new URL("../test-vault/Maps/all-types.map", import.meta.url)), "utf8");
-    const parsed = validateMap(JSON.parse(text));
+    const parsed = validateMap(migrate(JSON.parse(text) as Record<string, unknown>));
     if (!parsed.ok) throw new Error("fixture invalid");
     const r = setup();
     r.render(parsed.map);

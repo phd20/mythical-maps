@@ -14,6 +14,8 @@ import { FeaturePanel } from "../ui/featurePanel";
 import { PropertiesForm } from "../ui/propertiesForm";
 import { IconSuggest } from "./iconSuggest";
 import { LinkSuggestModal } from "./linkSuggestModal";
+import { SavePresetModal } from "./savePresetModal";
+import { differingPresets } from "../core/presetLibrary";
 import { MapView, SHOW_PANEL_TITLE } from "./mapView";
 
 export const VIEW_TYPE_PANEL = "mythical-map-panel";
@@ -115,6 +117,7 @@ export class MapPanelView extends ItemView {
     }
     const { panel, form } = this.built;
     panel.update(shown.map);
+    panel.setDifferCount(differingPresets(shown.map, view.libraryPresets()).length);
     form.update(shown.map);
     panel.setSelected(view.selectedId);
     form.setSelected(view.selectedId);
@@ -130,16 +133,30 @@ export class MapPanelView extends ItemView {
         select: (id) => view.revealFeature(id),
         notify: (message) => view.notify(message),
         contextMenu: (id, event) => view.showFeatureMenu(id, event),
+        openPresets: () => view.openPresetManager(),
       },
       collapsed,
     );
     const form = new PropertiesForm(panel.el, {
       edit: (op) => view.edit(op),
+      libraryPresets: () => view.libraryPresets(),
+      locked: () => view.isLocked,
       suggestIcons: (input, pick) => {
         const suggest = new IconSuggest(this.app, input, pick);
         return () => suggest.close();
       },
       chooseLink: (current, done) => new LinkSuggestModal(this.app, path, current.trim() !== "", done).open(),
+      savePreset: (pinId) => {
+        const pin = view.mapStore?.map.features.find((f) => f.id === pinId);
+        new SavePresetModal(this.app, {
+          defaultName: pin?.name ?? "",
+          locked: view.isLocked,
+          submit: (name, scope) => {
+            const result = view.savePinAsPreset(pinId, name, scope);
+            return result.ok ? null : result.error;
+          },
+        }).open();
+      },
     });
     return { view, path, panel, form };
   }

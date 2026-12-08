@@ -138,7 +138,7 @@ describe("broken badge", () => {
   }
   const doc = { createElement: () => new FakeEl() };
   const icons = { has: () => true, set: () => {} };
-  const model = (features: Feature[]): MapDocument => ({ type: "mythical-map", version: 1, image: { path: "x.png", width: 8, height: 8 }, features });
+  const model = (features: Feature[]): MapDocument => ({ type: "mythical-map", version: 2, image: { path: "x.png", width: 8, height: 8 }, features });
   beforeEach(() => {
     featureLayers.length = 0;
   });

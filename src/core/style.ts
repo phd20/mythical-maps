@@ -2,9 +2,10 @@
  * Style resolution (design D9, spec plugin-settings "Style resolution order").
  *
  * Each style field resolves as: valid frontmatter override (pins only, when
- * enabled and configured) → the feature's stored style → the plugin default
- * for that feature type. Resolution is pure: the feature is never mutated and
- * overrides are never written back to the `.map` file.
+ * enabled and configured) → the feature's stored style → (pins only) the style
+ * of the preset the pin references in its map → the plugin default for that
+ * feature type. Resolution is pure: the feature is never mutated and overrides
+ * are never written back to the `.map` file.
  */
 import {
   ICON_SHAPES,
@@ -48,6 +49,12 @@ export interface OverrideConfig {
   colorProperty?: string;
   shapeProperty?: string;
 }
+
+/**
+ * Looks up a pin preset's style by id in the current map. Returns `undefined`
+ * for an id that names no preset (the pin then resolves as if it had none).
+ */
+export type PresetLookup = (id: string) => PinStyle | undefined;
 
 /** Linked note frontmatter, as read by a `FrontmatterReader`. */
 export type Frontmatter = Readonly<Record<string, unknown>>;
@@ -121,16 +128,17 @@ function applyPinOverrides(style: ResolvedPinStyle, config: OverrideConfig, fron
  * `overrides.enabled` is set and the matching property name is configured.
  * Invalid override values fall through to the stored style.
  */
-export function resolveStyle(feature: PinFeature, defaults: StyleDefaults, overrides: OverrideConfig, frontmatter?: Frontmatter): ResolvedPinStyle;
+export function resolveStyle(feature: PinFeature, defaults: StyleDefaults, overrides: OverrideConfig, frontmatter?: Frontmatter, presets?: PresetLookup): ResolvedPinStyle;
 export function resolveStyle(feature: LabelFeature, defaults: StyleDefaults, overrides: OverrideConfig, frontmatter?: Frontmatter): ResolvedLabelStyle;
 export function resolveStyle(feature: RegionFeature, defaults: StyleDefaults, overrides: OverrideConfig, frontmatter?: Frontmatter): ResolvedRegionStyle;
 export function resolveStyle(feature: PathFeature, defaults: StyleDefaults, overrides: OverrideConfig, frontmatter?: Frontmatter): ResolvedPathStyle;
 export function resolveStyle(feature: FolderFeature, defaults: StyleDefaults, overrides: OverrideConfig, frontmatter?: Frontmatter): ResolvedFolderStyle;
-export function resolveStyle(feature: Feature, defaults: StyleDefaults, overrides: OverrideConfig, frontmatter?: Frontmatter): ResolvedStyle;
-export function resolveStyle(feature: Feature, defaults: StyleDefaults, overrides: OverrideConfig, frontmatter?: Frontmatter): ResolvedStyle {
+export function resolveStyle(feature: Feature, defaults: StyleDefaults, overrides: OverrideConfig, frontmatter?: Frontmatter, presets?: PresetLookup): ResolvedStyle;
+export function resolveStyle(feature: Feature, defaults: StyleDefaults, overrides: OverrideConfig, frontmatter?: Frontmatter, presets?: PresetLookup): ResolvedStyle {
   switch (feature.type) {
     case "pin": {
-      const style = merge(defaults.pin, feature.style);
+      const presetStyle = feature.preset !== undefined ? presets?.(feature.preset) : undefined;
+      const style = merge(merge(defaults.pin, presetStyle), feature.style);
       const linked = typeof feature.link === "string" && feature.link.length > 0;
       if (!overrides.enabled || !linked || !frontmatter) return style;
       return applyPinOverrides(style, overrides, frontmatter);

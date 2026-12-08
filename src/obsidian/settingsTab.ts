@@ -1,7 +1,13 @@
 import { type App, type Plugin, PluginSettingTab, Setting } from "obsidian";
+import { addLibraryPreset, type LibraryPreset } from "../core/presetLibrary";
 import { ICON_SHAPES, ICON_SIZES } from "../core/schema";
-import { isValidHexColor } from "../core/style";
+import { DEFAULT_STYLES, isValidHexColor } from "../core/style";
+import { IconSuggest } from "./iconSuggest";
 import { DEFAULT_SETTINGS, isIconShape, isIconSize, type MythicalMapsSettings } from "./settings";
+
+/** Label of the choice that leaves a library preset's shape or size unset (the pin default applies). */
+export const UNSET_CHOICE_LABEL = "Default";
+export const NEW_PRESET_NAME = "New preset";
 
 /** What the tab needs from the plugin: its settings and a way to persist them. */
 export interface SettingsHost extends Plugin {
@@ -115,5 +121,132 @@ export class MythicalMapsSettingTab extends PluginSettingTab {
         await this.save();
       });
     });
+
+    this.displayLibrary(containerEl, s);
+  }
+
+  /**
+   * The preset library (spec pin-presets "Preset library"). A library preset is
+   * a template: a map copies it when it is used, so editing or deleting an
+   * entry here never changes a map. Each row edits one entry; every change saves.
+   */
+  private displayLibrary(containerEl: HTMLElement, s: MythicalMapsSettings): void {
+    new Setting(containerEl).setName("Pin preset library").setHeading();
+
+    new Setting(containerEl)
+      .setName("Add the library to new maps")
+      .setDesc("Copy every library preset into each map made with New map from image.")
+      .addToggle((toggle) =>
+        toggle.setValue(s.seedNewMaps).onChange(async (value) => {
+          s.seedNewMaps = value;
+          await this.save();
+        }),
+      );
+
+    s.presetLibrary.forEach((preset, index) => this.displayLibraryRow(containerEl, s, preset, index));
+
+    new Setting(containerEl)
+      .setName("Add a preset")
+      .setDesc("A map copies a library preset when you use it. Changing or deleting one here never changes a map.")
+      .addButton((button) =>
+        button.setButtonText("Add preset").onClick(async () => {
+          const added = addLibraryPreset(s.presetLibrary, { name: NEW_PRESET_NAME });
+          if (!added.ok) return;
+          s.presetLibrary = added.library;
+          await this.save();
+          this.display();
+        }),
+      );
+  }
+
+  private displayLibraryRow(containerEl: HTMLElement, s: MythicalMapsSettings, preset: LibraryPreset, index: number): void {
+    const edit = async (change: (style: LibraryPreset["style"]) => void): Promise<void> => {
+      change(preset.style);
+      await this.save();
+    };
+    const row = new Setting(containerEl).setName(`Preset ${index + 1}`);
+    row.addText((text) =>
+      text
+        .setPlaceholder("Name")
+        .setValue(preset.name)
+        .onChange(async (value) => {
+          const name = value.trim();
+          if (name === "") return; // a preset needs a name: keep the old one
+          preset.name = name;
+          await this.save();
+        }),
+    );
+    row.addText((text) => {
+      text
+        .setPlaceholder(`Icon (${DEFAULT_STYLES.pin.iconGlyph})`)
+        .setValue(preset.style.iconGlyph ?? "")
+        .onChange((value) =>
+          edit((style) => {
+            const glyph = value.trim();
+            if (glyph === "") delete style.iconGlyph;
+            else style.iconGlyph = glyph;
+          }),
+        );
+      // Icon suggestions, as in the pin form (the mock has no input element).
+      const input = (text as { inputEl?: HTMLInputElement }).inputEl;
+      if (input) {
+        new IconSuggest(this.app, input, (name) => {
+          void edit((style) => {
+            style.iconGlyph = name;
+          });
+        });
+      }
+    });
+    row.addColorPicker((picker) =>
+      picker.setValue(preset.style.iconColor ?? s.defaultPinStyle.iconColor).onChange((value) => {
+        if (!isValidHexColor(value)) return;
+        return edit((style) => {
+          style.iconColor = value.toUpperCase();
+        });
+      }),
+    );
+    row.addDropdown((dropdown) => {
+      dropdown.addOption("", UNSET_CHOICE_LABEL);
+      for (const shape of ICON_SHAPES) dropdown.addOption(shape, shape);
+      dropdown.setValue(preset.style.iconShape ?? "").onChange((value) => {
+        if (value !== "" && !isIconShape(value)) return;
+        return edit((style) => {
+          if (value === "") delete style.iconShape;
+          else if (isIconShape(value)) style.iconShape = value;
+        });
+      });
+    });
+    row.addDropdown((dropdown) => {
+      dropdown.addOption("", UNSET_CHOICE_LABEL);
+      for (const size of ICON_SIZES) dropdown.addOption(size, size);
+      dropdown.setValue(preset.style.iconSize ?? "").onChange((value) => {
+        if (value !== "" && !isIconSize(value)) return;
+        return edit((style) => {
+          if (value === "") delete style.iconSize;
+          else if (isIconSize(value)) style.iconSize = value;
+        });
+      });
+    });
+    row.addExtraButton((button) =>
+      button
+        .setIcon("rotate-ccw")
+        .setTooltip("Use the default colour")
+        .onClick(async () => {
+          await edit((style) => {
+            delete style.iconColor;
+          });
+          this.display();
+        }),
+    );
+    row.addExtraButton((button) =>
+      button
+        .setIcon("trash")
+        .setTooltip("Delete this preset (no map changes)")
+        .onClick(async () => {
+          s.presetLibrary = s.presetLibrary.filter((p) => p.id !== preset.id);
+          await this.save();
+          this.display();
+        }),
+    );
   }
 }

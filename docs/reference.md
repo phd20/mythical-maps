@@ -8,6 +8,7 @@ Details of features, settings, the file format and known limits. New to the plug
 - **Large images.** A still image over 8 megapixels is decoded once and kept ready while its map is open, so zooming doesn't stall after a pause. See [Map images](#map-images).
 - **Navigate.** Mouse wheel and trackpad pinch zoom continuously around the pointer; drag pans; double-click and the zoom buttons zoom in animated steps. Zoom runs from the level that fits the whole image up to native zoom `z + 2`. The **Fit map to view** toolbar button refits.
 - **Edit.** The toolbar has Select, Pin, Label, Region, Path and Measure modes. Pin and Label click a position. Region and Path draw vertices: a region needs at least 3 and a path at least 2, otherwise nothing is created. Shift-click, or the map context menu, adds a pin at that spot in any mode. New features go into the selected folder (or the root) as the last sibling. In Select mode, drag pins and labels, and drag, add or remove vertices of regions and paths. The feature panel (a tab in the right sidebar that follows the map you used last) shows the folder tree (drag to reorder or reparent, eye toggle to hide) and the selected feature's properties: name, link, style fields, label visibility, hidden flag and visibility range. The Icon field suggests icons as you type, and each colour field has a colour picker. The panel is added the first time you open a map; if you close it, the map tab's panel button or **Show map panel** brings it back. Delete or Backspace removes the selection; deleting a folder with descendants asks first.
+- **Pin presets.** A preset is a named pin style (icon, colour, shape, size) stored in the `.map` file. A pin that references a preset takes its look from it, so changing the preset restyles every pin that uses it. In Pin mode the toolbar has a preset dropdown; each new pin (also from Shift-click and **Add pin here**) takes the chosen preset. The choice belongs to the open view and is not saved; it starts as **No preset**. The **Preset** field in a pin's properties sets or clears the reference, and a field the pin stores itself still wins over the preset. A pin that names a preset the map does not have shows **Missing preset (id)** in the field, draws with the plugin default, and keeps the reference. See [Pin presets](#pin-presets).
 - **Measure.** The Measure mode lays a route of clicked points over the map and shows the last segment and the total in a panel that hangs from the toolbar. A map without a scale is not measured: choosing the mode starts setting one (an unlocked map) or says that a scale is needed (a locked one). Backspace removes the last point, Enter or a double-click ends the route, Escape clears it, and leaving the mode clears it. The route is view state only: it creates no feature, is not saved and is not in the undo history. In this mode a click on a pin or shape reaches the map, so a route can run from pin to pin. It works on a locked map.
 - **Map scale.** The panel's **Set scale…** or **Change scale…** (or the **Set map scale** command) takes two clicks and then the real distance between those points and a unit; **Enter the map's width instead** takes the real width of the whole map. It is one undoable, saved edit and is refused while locked: the buttons are disabled then, and the command shows the locked notice. **Clear scale** removes it.
 - **Lock.** The lock action in the view header (or **Toggle map lock**) refuses every create, edit, move, reshape, reorder and delete, enforced in the document model rather than only in the UI. Pan, zoom, hover and following links keep working. Lock state belongs to the open view: it is never saved in the file and each view starts unlocked.
@@ -24,6 +25,7 @@ Details of features, settings, the file format and known limits. New to the plug
 | Undo map edit / Redo map edit | Active map view with something to undo or redo |
 | Set map scale | Active map view, unlocked. Switches to Measure mode and starts picking the two points; on a locked map it shows the locked notice |
 | Toggle map lock | Active map view |
+| Manage pin presets | Active map view. Opens the preset manager; the panel header has a palette button for the same |
 | Find broken pins | Scans every `.map` file in the vault and lists pins whose note or heading is not found, grouped by map and saying which, with **Open map** (centres on and selects the pin) and **Relink…**. Shows "No broken pins" when clean |
 
 ### Links and the maps property
@@ -43,7 +45,23 @@ Map links are not part of Obsidian's backlinks or graph.
 
 Off by default. When **Enable frontmatter style overrides** is on and a property name is configured, a linked pin takes its icon, colour or shape from the linked note's frontmatter instead of its stored style, for example a faction colour from `faction-color: "#AA2233"`. Only valid values count (`#RRGGBB` for colour, a known shape name, a non-empty icon name); anything invalid falls back to the pin's stored style. A one-element list is read as its single value. Overrides apply to linked pins only, never change the `.map` file, and update live when the note's frontmatter changes.
 
-Each style field resolves in this order: valid frontmatter override, the feature's stored style, the plugin default for that feature type.
+Each pin style field resolves in this order: valid frontmatter override, the pin's own stored style, the pin's preset, the plugin default. Other feature types skip the preset step: valid frontmatter override, stored style, plugin default.
+
+### Pin presets
+
+**Where they live.** A map's presets are in its `.map` file (`pinPresets`), so the map draws the same on any machine and in any vault. The library is a separate list of templates in the plugin settings (see [Settings](#settings)); a map never reads it to draw.
+
+**Copy on use.** Choosing a library preset in the toolbar does not write anything. At the first pin you place with it, the plugin copies the preset into the map (a new id, the library's name and style, and `from` set to the library id) and adds the pin in one undo step. Later pins reuse that copy. The library entry then leaves the **Library** group of the dropdown, because the map has its own copy.
+
+**Save as preset.** In a pin's properties, **Save as preset** asks for a name and where to save it: this map, the library, or both. The preset holds the pin's own stored style laid over its current preset's style. Plugin defaults and frontmatter overrides are not included. For the map, the pin then references the new preset and drops its own style in the same undo step, so it looks the same. The button is disabled for a pin that has no style and no preset. While the map is locked, the dialog offers only the library.
+
+**The preset manager.** **Manage pin presets** (or the palette button in the panel header) lists each preset with name, icon, colour, shape and size controls, how many pins use it, and its library status. Every change is one undo step. Deleting a preset that pins use asks whether to copy its style onto those pins first (they look the same) or to leave them unstyled (they take the plugin default). Deleting an unused preset asks nothing. While the map is locked the controls are disabled and a reason shows.
+
+**Update from library.** A map preset that has `from` is compared with its library entry by value. Its status is **Matches library**, **Differs from library** or **Not in library**. For a preset that differs, **Update** shows both styles side by side and then replaces only the map preset's style: its name and `from` stay, and the plugin never merges the two. **Keep** changes nothing. **Update all** asks once, with the names, and updates every differing preset in one undo step. Updates are refused while the map is locked. The panel header shows the number of differing presets as a small badge, with no popup. A preset whose library entry is gone has no Update and keeps its `from`.
+
+**Save to library.** **Save to library** in the manager pushes a preset's style to the entry its `from` names (the entry keeps its name). Only the settings change, so it works on a locked map. A preset with no `from` adds a new library entry with its name and style and sets `from` on the preset, which is a map edit and so needs an unlocked map.
+
+**New maps.** With **Add the library to new maps** on, **New map from image** copies every library preset into the new map, each with `from` set. With it off, or an empty library, the new map has no `pinPresets`.
 
 ## Settings
 
@@ -60,6 +78,8 @@ Settings are stored in the plugin's `data.json` and contain no map data. Invalid
 | Default pin colour | `#A7A7A7` | `#RRGGBB` |
 | Default pin shape | `pin` | One of `pin`, `diamond`, `flag`, `marker`, `shield`, `circle`, `banner`, `arch`, `none` |
 | Default pin size | `medium` | `medium` or `small` |
+| Pin preset library | empty | Templates for pin presets: a name and any of icon, colour, shape and size, with a field left on **Default** when it is not set. Add, rename, edit and delete them in the tab. Deleting one never changes a map. The ids are made by the plugin |
+| Add the library to new maps | off | When on, **New map from image** copies every library preset into the new map |
 
 Defaults for other feature types are fixed (no settings): labels are `md`, `#FFFFFF` with a `#000000` outline; regions `#3B82F6`, fill opacity 0.3, solid fill and border; paths `#3B82F6`, width 3, solid, opacity 1.
 
@@ -72,9 +92,10 @@ Top-level fields:
 | Field | Meaning |
 | --- | --- |
 | `type` | Must be `"mythical-map"`. A file without it is reported as "not a Mythical map" and left untouched |
-| `version` | Integer, currently `1`. Older versions go through `migrate()`; a newer version is refused with an "upgrade the plugin" message |
+| `version` | Integer, currently `2`. Older versions go through `migrate()` (version 1 to 2 changes nothing but the number: a version 1 file has no presets); a newer version is refused with an "upgrade the plugin" message. **Plugin versions before pin presets refuse a version 2 file**, and the first save of an older file by this plugin writes version 2 |
 | `image` | `{ "path", "width", "height" }`: vault-relative image path and its pixel size |
 | `scale` | Optional `{ "unit", "perPixel" }`: one image pixel covers `perPixel` of `unit` (for example `{ "unit": "mi", "perPixel": 0.05 }`). Both the unit (non-empty) and `perPixel` (greater than 0) are checked. Plugin versions up to 0.1.2 reject a file that has one |
+| `pinPresets` | Optional list, after `viewport`, omitted when empty. Each preset is `{ "id", "name", "from", "style" }`: `id` as for a feature, a non-empty `name`, `from` (optional) the id of the library preset it was copied from, and `style` (optional) any of the four pin style fields. Ids must be unique; a duplicate is an error |
 | `viewport` | Optional `{ "center": [lat, lng], "zoom" }` opening view. Without it the map opens fitted |
 | `features` | Flat array of features; hierarchy is expressed through `parentId` |
 
@@ -82,22 +103,25 @@ Every feature has `id` (8 characters matching `^[a-z][0-9a-z]{7}$`; 24-character
 
 | Type | Geometry and extra fields | `style` fields |
 | --- | --- | --- |
-| `pin` | `pos: [lat, lng]`, optional `link` | `iconGlyph` (Lucide name), `iconColor`, `iconShape`, `iconSize` |
+| `pin` | `pos: [lat, lng]`, optional `link`, optional `preset` (the id of an entry in `pinPresets`, after `link`) | `iconGlyph` (Lucide name), `iconColor`, `iconShape`, `iconSize` |
 | `label` | `pos` | `labelSize`, `textColor`, `textEffect`, `textEffectColor` |
 | `region` | `polygon` (3 or more vertices) or `polygons` | `color`, `fillOpacity`, `fillStyle`, `borderStyle`, plus the text fields |
 | `path` | `polyline` (2 or more vertices) | `color`, `strokeWidth`, `strokeStyle`, `strokeOpacity`, plus the text fields |
 | `folder` | none; groups children and can be hidden | none |
 
-Colours are `#RRGGBB`. A hidden folder hides every descendant. An unknown `iconGlyph` renders as a dot.
+A `preset` that names no entry in `pinPresets` is valid: the pin draws with the plugin default and the plugin keeps the reference. Only a pin can have a `preset`. Colours are `#RRGGBB`. A hidden folder hides every descendant. An unknown `iconGlyph` renders as a dot.
 
 Example (from `test-vault/Maps/all-types.map`, trimmed):
 
 ```json
 {
   "type": "mythical-map",
-  "version": 1,
+  "version": 2,
   "image": { "path": "Maps/fixture-4k.png", "width": 4096, "height": 3072 },
   "viewport": { "center": [-96, 128], "zoom": 2 },
+  "pinPresets": [
+    { "id": "mtown001", "name": "Town", "style": { "iconGlyph": "castle", "iconColor": "#C0392B" } }
+  ],
   "features": [
     { "id": "ftowns01", "type": "folder", "name": "Towns", "rank": "a0", "isHidden": false },
     { "id": "pwestm01", "type": "pin", "name": "Westmarch", "rank": "a1",
@@ -107,7 +131,7 @@ Example (from `test-vault/Maps/all-types.map`, trimmed):
       "polygon": [[-32, 160], [-32, 224], [-96, 224], [-96, 160]],
       "style": { "color": "#2E7D32", "fillOpacity": 0.35, "borderStyle": "solid" } },
     { "id": "prusty01", "type": "pin", "name": "Rusty Flagon", "parentId": "ftowns01", "rank": "a0",
-      "pos": [-64, 96], "link": "Rusty Flagon" }
+      "pos": [-64, 96], "link": "Rusty Flagon", "preset": "mtown001" }
   ]
 }
 ```

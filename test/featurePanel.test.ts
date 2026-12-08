@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { MockElement } from "./mocks/obsidian";
 import { MapStore, type ApplyResult } from "../src/core/document";
 import type { Feature, MapDocument } from "../src/core/schema";
-import { FeaturePanel, NEW_FOLDER_NAME, type FeaturePanelHost } from "../src/ui/featurePanel";
+import { FeaturePanel, NEW_FOLDER_NAME, PRESETS_LABEL, differLabel, type FeaturePanelHost } from "../src/ui/featurePanel";
 import type { EditOp } from "../src/obsidian/mapView";
 
 // The shared mock element is minimal; add the few DOM members the panel touches.
@@ -16,7 +16,7 @@ const pin = (id: string, rank: string, parentId?: string): Feature =>
 const folder = (id: string, rank: string, parentId?: string): Feature =>
   ({ id, type: "folder", rank, name: id, ...(parentId ? { parentId } : {}) }) as Feature;
 const doc = (features: Feature[]): MapDocument =>
-  ({ type: "mythical-map", version: 1, image: { path: "a.png", width: 10, height: 10 }, features }) as unknown as MapDocument;
+  ({ type: "mythical-map", version: 2, image: { path: "a.png", width: 10, height: 10 }, features }) as unknown as MapDocument;
 
 function setup(features: Feature[]) {
   const store = new MapStore(doc(features));
@@ -113,5 +113,56 @@ describe("FeaturePanel", () => {
     t.store.lock();
     expect(t.panel.drop("pinZ", "towns", "inside")).toBe(false);
     expect(t.store.map.features.find((f) => f.id === "pinZ")?.parentId).toBeUndefined();
+  });
+});
+
+describe("FeaturePanel presets button", () => {
+  const make = (openPresets?: () => void) => {
+    const parent = new MockElement() as unknown as HTMLElement;
+    const panel = new FeaturePanel(parent, { edit: () => ({ ok: true }) as ApplyResult, select: () => {}, notify: () => {}, openPresets });
+    return (panel.el as unknown as MockElement).findAll((e) => e.attributes["aria-label"] === PRESETS_LABEL)[0];
+  };
+
+  it("has no button without a host that opens the manager", () => {
+    expect(make()).toBeUndefined();
+  });
+
+  it("opens the manager when clicked", () => {
+    let opened = 0;
+    const button = make(() => opened++);
+    button?.listeners.click?.forEach((cb) => cb({ type: "click" }));
+    expect(opened).toBe(1);
+  });
+});
+
+describe("FeaturePanel differ count (spec pin-presets \"Update from library\")", () => {
+  const make = () => {
+    const parent = new MockElement() as unknown as HTMLElement;
+    const panel = new FeaturePanel(parent, { edit: () => ({ ok: true }) as ApplyResult, select: () => {}, notify: () => {} });
+    const el = () => (panel.el as unknown as MockElement).findAll((e) => e.classes.has("mythical-map-panel-differ"))[0]!;
+    return { panel, el };
+  };
+
+  it("is hidden at zero and shows a line with the count otherwise", () => {
+    const { panel, el } = make();
+    expect(el().classes.has("is-hidden")).toBe(true);
+    panel.setDifferCount(3);
+    expect(el().classes.has("is-hidden")).toBe(false);
+    expect(el().text).toBe(`${differLabel(3)} · Review`);
+    panel.setDifferCount(1);
+    expect(el().text).toBe("1 preset differs from the library · Review");
+    panel.setDifferCount(0);
+    expect(el().classes.has("is-hidden")).toBe(true);
+    expect(el().text).toBe("");
+  });
+
+  it("opens the preset manager when clicked", () => {
+    const parent = new MockElement() as unknown as HTMLElement;
+    let opened = 0;
+    const panel = new FeaturePanel(parent, { edit: () => ({ ok: true }) as ApplyResult, select: () => {}, notify: () => {}, openPresets: () => opened++ });
+    const line = (panel.el as unknown as MockElement).findAll((e) => e.classes.has("mythical-map-panel-differ"))[0]!;
+    panel.setDifferCount(2);
+    line.listeners.click?.forEach((cb) => cb({ type: "click" }));
+    expect(opened).toBe(1);
   });
 });

@@ -18,6 +18,8 @@ describe("mergeSettings", () => {
       mapsProperty: "maps",
       overrides: { enabled: false, iconProperty: "", colorProperty: "", shapeProperty: "" },
       defaultPinStyle: { iconGlyph: "map-pin", iconColor: "#A7A7A7", iconShape: "pin", iconSize: "medium" },
+      presetLibrary: [],
+      seedNewMaps: false,
       panelAdded: false,
       settingsVersion: 1,
     });
@@ -54,10 +56,56 @@ describe("mergeSettings", () => {
       mapsProperty: "atlas",
       overrides: { enabled: true, iconProperty: "i", colorProperty: "c", shapeProperty: "s" },
       defaultPinStyle: { iconGlyph: "castle", iconColor: "#aa2233", iconShape: "flag", iconSize: "small" },
+      presetLibrary: [{ id: "lib00001", name: "Town", style: { iconGlyph: "castle", iconColor: "#C0392B" } }],
+      seedNewMaps: true,
       panelAdded: true,
       settingsVersion: 1,
     };
     expect(mergeSettings(full)).toEqual(full);
+  });
+
+  describe("preset library (spec plugin-settings \"Settings tab\")", () => {
+    const entry = (extra: Record<string, unknown> = {}) => ({ id: "lib00001", name: "Town", style: { iconGlyph: "castle" }, ...extra });
+
+    it("keeps valid entries in order and does not alias the input", () => {
+      const input = [entry(), entry({ id: "lib00002", name: "Camp", style: {} })];
+      const s = mergeSettings({ presetLibrary: input });
+      expect(s.presetLibrary).toEqual(input);
+      expect(s.presetLibrary[0]).not.toBe(input[0]);
+    });
+
+    it("drops invalid style fields but keeps the entry and its other fields", () => {
+      const s = mergeSettings({ presetLibrary: [entry({ style: { iconGlyph: "castle", iconColor: "red", iconShape: "blob", iconSize: 3 } })] });
+      expect(s.presetLibrary).toEqual([entry({ style: { iconGlyph: "castle" } })]);
+    });
+
+    it("drops an entry with an empty or missing name, or that is not an object", () => {
+      const s = mergeSettings({ presetLibrary: [entry({ name: "  " }), entry({ name: undefined }), null, 5, "x", entry({ id: "lib00009", name: "Keep" })] });
+      expect(s.presetLibrary.map((p) => p.name)).toEqual(["Keep"]);
+    });
+
+    it("gives an entry with a bad or repeated id a new valid one, and keeps both", () => {
+      const s = mergeSettings({ presetLibrary: [entry(), entry({ name: "Second" }), entry({ id: "BAD", name: "Third" })] });
+      expect(s.presetLibrary.map((p) => p.name)).toEqual(["Town", "Second", "Third"]);
+      const ids = s.presetLibrary.map((p) => p.id);
+      expect(new Set(ids).size).toBe(3);
+      expect(ids[0]).toBe("lib00001");
+      expect(ids.every((id) => /^[a-z][0-9a-z]{7}$/.test(id))).toBe(true);
+    });
+
+    it("treats a wrong-typed library as empty", () => {
+      for (const bad of [null, "x", 7, {}, true]) expect(mergeSettings({ presetLibrary: bad }).presetLibrary).toEqual([]);
+    });
+
+    it("reads seedNewMaps only when it is true", () => {
+      expect(mergeSettings({ seedNewMaps: true }).seedNewMaps).toBe(true);
+      for (const bad of ["true", 1, null, undefined]) expect(mergeSettings({ seedNewMaps: bad }).seedNewMaps).toBe(false);
+    });
+
+    it("does not alias the default library between calls", () => {
+      mergeSettings(null).presetLibrary.push(entry());
+      expect(DEFAULT_SETTINGS.presetLibrary).toEqual([]);
+    });
   });
 
   it("falls back per field on wrong types and invalid values", () => {
@@ -88,7 +136,7 @@ describe("mergeSettings", () => {
       overrides: { enabled: true, extra: "x" },
       defaultPinStyle: { iconColor: "#112233", glow: true },
     }) as unknown as Record<string, Record<string, unknown>>;
-    expect(Object.keys(s).sort()).toEqual(["defaultPinStyle", "mapsProperty", "overrides", "panelAdded", "settingsVersion"]);
+    expect(Object.keys(s).sort()).toEqual(["defaultPinStyle", "mapsProperty", "overrides", "panelAdded", "presetLibrary", "seedNewMaps", "settingsVersion"]);
     expect(Object.keys(s.overrides!).sort()).toEqual(["colorProperty", "enabled", "iconProperty", "shapeProperty"]);
     expect(Object.keys(s.defaultPinStyle!).sort()).toEqual(["iconColor", "iconGlyph", "iconShape", "iconSize"]);
   });
@@ -171,6 +219,8 @@ describe("MythicalMapsSettingTab", () => {
       "Colour",
       "Shape",
       "Size",
+      "Add the library to new maps",
+      "Add a preset",
     ]);
     expect(control("Maps property").value).toBe("maps");
     expect(control("Enable frontmatter style overrides").kind).toBe("toggle");
@@ -199,6 +249,7 @@ describe("MythicalMapsSettingTab", () => {
       mapsProperty: "region-maps",
       overrides: { enabled: true, iconProperty: "map-icon", colorProperty: "faction-color", shapeProperty: "map-shape" },
       defaultPinStyle: { iconGlyph: "castle", iconColor: "#AA2233", iconShape: "diamond", iconSize: "small" },
+      presetLibrary: [], seedNewMaps: false,
       panelAdded: false, settingsVersion: 1,
     });
   });
@@ -210,5 +261,108 @@ describe("MythicalMapsSettingTab", () => {
     await control("Colour").change("red");
     await control("Shape").change("hexagon");
     expect(plugin.settings).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe("settings tab: preset library (spec pin-presets \"Preset library\")", () => {
+  const setup = async (library: unknown[] = [], extra: Record<string, unknown> = {}) => {
+    const plugin = newPlugin();
+    await plugin.saveData({ presetLibrary: library, ...extra });
+    await plugin.onload();
+    const tab = tabsOf(plugin)[0] as unknown as MythicalMapsSettingTab;
+    tab.display();
+    const rows = () => (tab.containerEl as unknown as MockElement).settings;
+    const row = (name: string): Setting => {
+      const found = rows().find((s) => s.name === name);
+      if (!found) throw new Error(`no row ${name}`);
+      return found;
+    };
+    return { plugin, tab, rows, row };
+  };
+  const TOWN = { id: "lib00001", name: "Town", style: { iconGlyph: "castle", iconColor: "#C0392B", iconShape: "flag" } };
+  const CAMP = { id: "lib00002", name: "Camp", style: {} };
+
+  it("lists one row per library preset with its current values", async () => {
+    const { row } = await setup([TOWN, CAMP]);
+    const [name, glyph, colour, shape, size] = row("Preset 1").components;
+    expect(name?.value).toBe("Town");
+    expect(glyph?.value).toBe("castle");
+    expect(colour?.value).toBe("#C0392B");
+    expect(shape?.value).toBe("flag");
+    expect(size?.value).toBe("");
+    expect(Object.keys(shape?.options ?? {})).toEqual(["", ...ICON_SHAPES]);
+    expect(shape?.options[""]).toBe("Default");
+    const [name2, glyph2, colour2] = row("Preset 2").components;
+    expect(name2?.value).toBe("Camp");
+    expect(glyph2?.value).toBe("");
+    expect(colour2?.value).toBe("#A7A7A7");
+  });
+
+  it("adds a preset with a new id and an empty style, and saves", async () => {
+    const { plugin, rows, row } = await setup([TOWN]);
+    await row("Add a preset").components[0]?.click();
+    expect(plugin.settings.presetLibrary).toHaveLength(2);
+    expect(plugin.settings.presetLibrary[1]).toMatchObject({ name: "New preset", style: {} });
+    expect(plugin.settings.presetLibrary[1]?.id).not.toBe("lib00001");
+    expect(rows().some((s) => s.name === "Preset 2")).toBe(true);
+    expect((await plugin.loadData()).presetLibrary).toHaveLength(2);
+  });
+
+  it("renames, and keeps the old name for an empty one", async () => {
+    const { plugin, row } = await setup([TOWN]);
+    await row("Preset 1").components[0]?.change("Village");
+    expect(plugin.settings.presetLibrary[0]?.name).toBe("Village");
+    await row("Preset 1").components[0]?.change("   ");
+    expect(plugin.settings.presetLibrary[0]?.name).toBe("Village");
+    expect((await plugin.loadData()).presetLibrary[0].name).toBe("Village");
+  });
+
+  it("edits glyph, colour, shape and size, saving each change and trimming the glyph", async () => {
+    const { plugin, row } = await setup([CAMP]);
+    const [, glyph, colour, shape, size] = row("Preset 1").components;
+    await glyph?.change(" tent ");
+    await colour?.change("#2e7d32");
+    await shape?.change("diamond");
+    await size?.change("small");
+    expect(plugin.settings.presetLibrary[0]?.style).toEqual({ iconGlyph: "tent", iconColor: "#2E7D32", iconShape: "diamond", iconSize: "small" });
+    expect((await plugin.loadData()).presetLibrary[0].style).toEqual(plugin.settings.presetLibrary[0]?.style);
+  });
+
+  it("clears a field when it is emptied or set back to Default", async () => {
+    const { plugin, row } = await setup([{ ...TOWN, style: { ...TOWN.style, iconSize: "small" } }]);
+    const [, glyph, , shape, size] = row("Preset 1").components;
+    await glyph?.change("");
+    await shape?.change("");
+    await size?.change("");
+    expect(plugin.settings.presetLibrary[0]?.style).toEqual({ iconColor: "#C0392B" });
+  });
+
+  it("refuses an invalid colour and an unknown shape or size", async () => {
+    const { plugin, row } = await setup([CAMP]);
+    const [, , colour, shape, size] = row("Preset 1").components;
+    await colour?.change("red");
+    await shape?.change("blob");
+    await size?.change("huge");
+    expect(plugin.settings.presetLibrary[0]?.style).toEqual({});
+  });
+
+  it("the extra buttons reset the colour and delete the preset, without touching other presets", async () => {
+    const { plugin, rows, row } = await setup([TOWN, CAMP]);
+    const [reset, remove] = row("Preset 1").components.slice(5);
+    expect(reset?.kind).toBe("extra-button");
+    await reset?.click();
+    expect(plugin.settings.presetLibrary[0]?.style).toEqual({ iconGlyph: "castle", iconShape: "flag" });
+    await remove?.click();
+    expect(plugin.settings.presetLibrary).toEqual([CAMP]);
+    expect(rows().filter((s) => /^Preset \d$/.test(s.name))).toHaveLength(1);
+    expect((await plugin.loadData()).presetLibrary).toEqual([CAMP]);
+  });
+
+  it("saves the Add the library to new maps toggle", async () => {
+    const { plugin, row } = await setup([], { seedNewMaps: false });
+    expect(row("Add the library to new maps").components[0]?.value).toBe(false);
+    await row("Add the library to new maps").components[0]?.change(true);
+    expect(plugin.settings.seedNewMaps).toBe(true);
+    expect((await plugin.loadData()).seedNewMaps).toBe(true);
   });
 });

@@ -3,6 +3,7 @@ import {
   CURRENT_VERSION,
   MAP_TYPE,
   checkFeatureRefs,
+  checkPresetRefs,
   featureSchema,
   mapDocumentSchema,
   validateMap,
@@ -14,7 +15,7 @@ import {
 function validDoc(): MapDocument {
   return {
     type: "mythical-map",
-    version: 1,
+    version: 2,
     image: { path: "Maps/westmarch.webp", width: 8192, height: 6144 },
     viewport: { center: [-12, 16], zoom: 2 },
     features: [
@@ -99,7 +100,7 @@ function issuesOf(input: unknown): ValidationIssue[] {
 describe("constants", () => {
   it("exports the type marker and version", () => {
     expect(MAP_TYPE).toBe("mythical-map");
-    expect(CURRENT_VERSION).toBe(1);
+    expect(CURRENT_VERSION).toBe(2);
   });
 });
 
@@ -149,7 +150,7 @@ describe("validateMap: document shape", () => {
   });
 
   it("rejects other versions", () => {
-    expect(issuesOf({ ...validDoc(), version: 2 }).map((i) => i.path)).toEqual(["version"]);
+    expect(issuesOf({ ...validDoc(), version: 1 }).map((i) => i.path)).toEqual(["version"]);
   });
 
   it("rejects non-object input with a root path", () => {
@@ -390,5 +391,73 @@ describe("checkFeatureRefs", () => {
   it("tolerates non-array and malformed input", () => {
     expect(checkFeatureRefs(undefined)).toEqual([]);
     expect(checkFeatureRefs([null, 1, { id: 3 }, { id: "a", parentId: 5 }])).toEqual([]);
+  });
+});
+
+describe("pin presets (spec map-file \"Pin presets in the file\")", () => {
+  const town = { id: "k3f9a2xq", name: "Town", style: { iconGlyph: "castle", iconColor: "#C0392B" } };
+  const withPresets = (pinPresets: unknown, features: unknown = validDoc().features) => ({ ...validDoc(), pinPresets, features });
+
+  it("accepts valid presets, with and without from and style", () => {
+    const result = validateMap(withPresets([town, { id: "p81mz0cd", name: "Camp", from: "k3f9a2xq" }]));
+    expect(result.ok ? [] : result.issues).toEqual([]);
+    expect(result.ok && result.map.pinPresets).toHaveLength(2);
+  });
+
+  it("accepts a map without presets", () => {
+    const result = validateMap(validDoc());
+    expect(result.ok && result.map.pinPresets).toBeUndefined();
+  });
+
+  it("rejects an empty list (the key is omitted instead)", () => {
+    const result = validateMap(withPresets([]));
+    expect(result.ok ? [] : result.issues.map((i) => i.path)).toEqual(["pinPresets"]);
+  });
+
+  it("rejects duplicate preset ids, naming the id and the path", () => {
+    const result = validateMap(withPresets([town, { ...town, name: "Other" }]));
+    expect(result.ok).toBe(false);
+    expect(result.ok ? [] : result.issues).toEqual([{ path: "pinPresets.1.id", message: 'Duplicate preset id "k3f9a2xq"' }]);
+  });
+
+  it("rejects an invalid colour in a preset style", () => {
+    const result = validateMap(withPresets([{ ...town, style: { iconColor: "red" } }]));
+    expect(result.ok ? [] : result.issues.map((i) => i.path)).toEqual(["pinPresets.0.style.iconColor"]);
+  });
+
+  it("rejects an empty name, a bad id and an unknown style key", () => {
+    const paths = (p: unknown) => {
+      const r = validateMap(withPresets([p]));
+      return r.ok ? [] : r.issues.map((i) => i.path);
+    };
+    expect(paths({ ...town, name: "" })).toEqual(["pinPresets.0.name"]);
+    expect(paths({ ...town, id: "BAD" })).toEqual(["pinPresets.0.id"]);
+    expect(paths({ ...town, style: { size: 3 } })).toEqual(["pinPresets.0.style"]);
+  });
+
+  it("accepts a pin's preset reference, including one that names no preset", () => {
+    const features = [{ id: "p7d1w0ab", type: "pin", rank: "a0", pos: [1, 2], preset: "nopreset" }];
+    const result = validateMap(withPresets([town], features));
+    expect(result.ok ? [] : result.issues).toEqual([]);
+    const missing = validateMap({ ...validDoc(), features });
+    expect(missing.ok ? [] : missing.issues).toEqual([]);
+  });
+
+  it("rejects an empty preset reference", () => {
+    const features = [{ id: "p7d1w0ab", type: "pin", rank: "a0", pos: [1, 2], preset: "" }];
+    expect(validateMap({ ...validDoc(), features }).ok).toBe(false);
+  });
+
+  it("includes the preset checks in mapDocumentSchema", () => {
+    const result = mapDocumentSchema.safeParse(withPresets([town, town]));
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["pinPresets", 1, "id"]);
+  });
+});
+
+describe("checkPresetRefs", () => {
+  it("tolerates non-array and malformed input", () => {
+    expect(checkPresetRefs(undefined)).toEqual([]);
+    expect(checkPresetRefs([null, 1, { id: 3 }])).toEqual([]);
   });
 });

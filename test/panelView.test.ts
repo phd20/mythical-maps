@@ -12,7 +12,7 @@ import type { BaseMapHandle } from "../src/ui/baseMap";
 const MAP = readFileSync(fileURLToPath(new URL("../test-vault/Maps/all-types.map", import.meta.url)), "utf8");
 const SMALL = JSON.stringify({
   type: "mythical-map",
-  version: 1,
+  version: 2,
   image: { path: "a.png", width: 10, height: 10 },
   features: [{ id: "psolo001", type: "pin", name: "Solo", rank: "a0", pos: [-1, 1] }],
 });
@@ -105,6 +105,34 @@ describe("MapPanelView", () => {
     expect(t.names()).toEqual(["Solo"]);
     t.focus(null);
     expect(scope.trigger(["Mod"], "z", { target: null })).toBe(true);
+  });
+});
+
+describe("panel differ count (spec pin-presets \"Update from library\")", () => {
+  const PRESET = { id: "k3f9a2xq", name: "Town", from: "lib00001", style: { iconGlyph: "castle" } };
+
+  it("shows how many presets differ from the library, with no notice, and follows the map and the library", async () => {
+    const t = setup();
+    const map = mapLeaf(t.app, "Maps/small.map", SMALL);
+    const notices: string[] = [];
+    map.view.notify = (m) => notices.push(m);
+    let library = [{ id: "lib00001", name: "Town", style: { iconGlyph: "tent" } }];
+    map.view.presetLibrary = () => library;
+    await t.panel.onOpen();
+    t.focus(map.leaf);
+    const badge = () => t.content.findAll((e) => e.classes.has("mythical-map-panel-differ"))[0]!;
+    expect(badge().classes.has("is-hidden")).toBe(true);
+    map.view.edit({ type: "upsertPreset", preset: PRESET });
+    expect(badge().text).toBe("1 preset differs from the library · Review");
+    expect(badge().classes.has("is-hidden")).toBe(false);
+    // The library changes: the count follows after a style refresh.
+    library = [{ id: "lib00001", name: "Town", style: { iconGlyph: "castle" } }];
+    map.view.refreshStyles();
+    expect(badge().classes.has("is-hidden")).toBe(true);
+    library = [];
+    map.view.refreshStyles();
+    expect(badge().classes.has("is-hidden")).toBe(true); // a missing original is not a difference
+    expect(notices).toEqual([]);
   });
 });
 

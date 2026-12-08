@@ -5,7 +5,7 @@ import { createVisibilityRenderer, type ZoomState } from "../src/ui/visibility";
 
 const model = (features: Feature[]): MapDocument => ({
   type: "mythical-map",
-  version: 1,
+  version: 2,
   image: { path: "x.png", width: 512, height: 512 },
   features,
 });

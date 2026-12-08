@@ -27,6 +27,7 @@
  * always passes the feature from the latest `render`.
  */
 import * as L from "leaflet";
+import { withElement } from "./elementIcon";
 import type { Feature, LabelFeature, LatLng, MapDocument, PathFeature, PinFeature, RegionFeature } from "../core/schema";
 import {
   DEFAULT_STYLES,
@@ -201,23 +202,30 @@ export function createFeatureRenderer(map: L.Map, deps: FeatureRendererDeps): Fe
     }
     root.appendChild(glyph);
     const bottom = BOTTOM_ANCHORED.has(style.iconShape);
-    return L.divIcon({
-      html: root,
-      className: "mythical-map-marker",
-      iconSize: [size, size],
-      iconAnchor: [size / 2, bottom ? size : size / 2],
-      tooltipAnchor: [0, bottom ? 0 : size / 2],
-    });
+    return withElement(
+      L.divIcon({
+        html: root,
+        className: "mythical-map-marker",
+        iconSize: [size, size],
+        iconAnchor: [size / 2, bottom ? size : size / 2],
+        tooltipAnchor: [0, bottom ? 0 : size / 2],
+      }),
+      root,
+    );
   }
 
   function labelIcon(text: string, style: ResolvedLabelStyle): L.DivIcon {
     // Zero-size icon anchored at `pos`; CSS centres the text on that point.
-    return L.divIcon({
-      html: textEl(text, style, "mythical-map-label"),
-      className: "mythical-map-marker mythical-map-label-marker",
-      iconSize: [0, 0],
-      iconAnchor: [0, 0],
-    });
+    const textNode = textEl(text, style, "mythical-map-label");
+    return withElement(
+      L.divIcon({
+        html: textNode,
+        className: "mythical-map-marker mythical-map-label-marker",
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      }),
+      textNode,
+    );
   }
 
   /** Bind, rebind or remove the name tooltip so it matches `labelVisibility`. */

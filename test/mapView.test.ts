@@ -26,6 +26,8 @@ import {
   REDO_COMMAND_ID,
   SET_DEFAULT_VIEW_COMMAND_ID,
   SET_DEFAULT_VIEW_COMMAND_NAME,
+  MANAGE_PRESETS_COMMAND_ID,
+  MANAGE_PRESETS_TITLE,
   TOGGLE_LOCK_COMMAND_ID,
   UNDO_COMMAND_ID,
   UNLOCK_TITLE,
@@ -96,7 +98,7 @@ function open(name = "Maps/test.map", data?: string, app = new App()): Harness {
 
 const INVALID_SCHEMA = JSON.stringify({
   type: "mythical-map",
-  version: 1,
+  version: 2,
   image: { path: "Maps/x.png", width: 10, height: 10 },
   features: [{ id: "pbad0001", type: "pin", rank: "a0" }],
 });
@@ -364,7 +366,7 @@ function withFiles(app: App, paths: string[]): TFile[] {
 
 const NO_VIEWPORT = JSON.stringify({
   type: "mythical-map",
-  version: 1,
+  version: 2,
   image: { path: "Maps/fixture-4k.png", width: 4096, height: 3072 },
   features: [],
 });
@@ -732,7 +734,7 @@ describe("live reload on external change (bead 4.5)", () => {
 describe("hover preview and opening notes (bead 6.2)", () => {
   const LINKED = JSON.stringify({
     type: "mythical-map",
-    version: 1,
+    version: 2,
     image: { path: "Maps/x.png", width: 10, height: 10 },
     features: [{ id: "ppin0001", type: "pin", rank: "a0", pos: [0, 0], link: "Rusty Flagon" }],
   });
@@ -886,6 +888,18 @@ describe("document store wiring (bead 5.1)", () => {
     expect(isTextInputTarget("input")).toBe(false);
   });
 
+  it("hides the Show map panel button in a pop-out window, where there is no sidebar", () => {
+    const panelActionStyle = (popout: boolean) => {
+      const { view } = open("Maps/all-types.map", fixture("all-types.map"));
+      view.isInPopout = () => popout;
+      view.load();
+      const actions = (view as unknown as { actions: Array<{ el: MockElement & { cssStyles: Record<string, string> } }> }).actions;
+      return actions[1]?.el.cssStyles.display;
+    };
+    expect(panelActionStyle(false)).toBe("");
+    expect(panelActionStyle(true)).toBe("none");
+  });
+
   it("the header lock action toggles the lock and reflects it; maps open unlocked and the lock is never saved", async () => {
     const { app, view, load, content } = open("Maps/all-types.map", fixture("all-types.map"));
     view.load();
@@ -991,6 +1005,29 @@ describe("document store wiring (bead 5.1)", () => {
     expect(mount()?.renderViews.every((v) => (v as { styled?: boolean }).styled === true)).toBe(true);
   });
 
+  it("hands the style source the map being drawn, so a preset edit restyles its pins", () => {
+    const app = new App();
+    withFiles(app, ["Maps/fixture-4k.png"]);
+    const { view } = open("Maps/all-types.map", undefined, app);
+    const seen: Array<MapDocument | undefined> = [];
+    view.styleSource = (_path, map) => {
+      seen.push(map);
+      return {};
+    };
+    (view as unknown as { loadFile(f: TFile, d: string): void }).loadFile(new TFile("Maps/all-types.map"), fixture("all-types.map"));
+    view.notify = () => {};
+    const town = { id: "k3f9a2xq", name: "Town", style: { iconGlyph: "castle" } };
+    expect(view.edit({ type: "upsertPreset", preset: town }).ok).toBe(true);
+    expect(seen.at(-1)?.pinPresets).toEqual([town]);
+    expect(view.edit({ type: "update", id: "pwestm01", patch: { preset: town.id } }).ok).toBe(true);
+    expect(seen.at(-1)?.features.find((f) => f.id === "pwestm01")).toMatchObject({ preset: town.id });
+    view.undo();
+    expect(seen.at(-1)?.features.find((f) => f.id === "pwestm01")).not.toHaveProperty("preset");
+    view.setLocked(true);
+    view.edit({ type: "upsertPreset", preset: { ...town, name: "Locked" } });
+    expect(seen.at(-1)?.pinPresets?.[0]?.name).toBe("Town");
+  });
+
   it("undoing an image change remounts the base map on the old image", async () => {
     const app = new App();
     const [image] = withFiles(app, ["Maps/new.png"]);
@@ -1034,5 +1071,31 @@ describe("map edit commands (bead 5.1)", () => {
     lock?.checkCallback?.(false);
     expect(view.isLocked).toBe(true);
     expect(undo?.checkCallback?.(true)).toBe(false);
+  });
+});
+
+describe("preset manager command (spec pin-presets \"Manage map presets\")", () => {
+  it("opens the manager for the active map, and only when a map is active", async () => {
+    const app = new App();
+    const plugin = new MythicalMapsPlugin(app as never, manifest);
+    await plugin.onload();
+    const command = (plugin as unknown as MockPlugin).commands.find((c) => c.id === MANAGE_PRESETS_COMMAND_ID);
+    expect(command?.name).toBe(MANAGE_PRESETS_TITLE);
+    expect(command?.checkCallback?.(true)).toBe(false);
+    const { view } = open("Maps/all-types.map", fixture("all-types.map"), app);
+    (app.workspace as unknown as { activeView: unknown }).activeView = view;
+    expect(command?.checkCallback?.(true)).toBe(true);
+    const before = Modal.opened.length;
+    command?.checkCallback?.(false);
+    expect(Modal.opened).toHaveLength(before + 1);
+    expect(Modal.opened.at(-1)?.constructor.name).toBe("PresetManagerModal");
+  });
+
+  it("tells the manager when the lock changes, so it can disable its controls", () => {
+    const { view } = open("Maps/all-types.map", fixture("all-types.map"));
+    let calls = 0;
+    view.onViewChange(() => calls++);
+    view.setLocked(true);
+    expect(calls).toBeGreaterThan(0);
   });
 });

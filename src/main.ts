@@ -3,6 +3,8 @@ import { mergeSettings, type MythicalMapsSettings } from "./obsidian/settings";
 import { MythicalMapsSettingTab } from "./obsidian/settingsTab";
 import { MAP_EXTENSION, VIEW_TYPE_MAP } from "./obsidian/constants";
 import {
+  MANAGE_PRESETS_COMMAND_ID,
+  MANAGE_PRESETS_TITLE,
   MapView,
   REDO_COMMAND_ID,
   SET_DEFAULT_VIEW_COMMAND_ID,
@@ -13,7 +15,7 @@ import {
 } from "./obsidian/mapView";
 import { registerMapLinkMaintenance } from "./obsidian/renameListener";
 import type { VaultMapIndex } from "./obsidian/vaultMapIndex";
-import { registerNewMapFromImage } from "./obsidian/newMapCommand";
+import { createObsidianNewMapDeps, registerNewMapFromImage } from "./obsidian/newMapCommand";
 import { registerBrokenLinks } from "./obsidian/brokenLinks";
 import { registerNoteMaps, type NoteMaps } from "./obsidian/noteMaps";
 import { registerStyleOverrides, type StyleOverrides } from "./obsidian/styleOverrides";
@@ -50,12 +52,17 @@ export default class MythicalMapsPlugin extends Plugin {
       const view = new MapView(leaf);
       view.noteMaps = this.noteMaps.lookup;
       view.panelHost = panel;
-      view.styleSource = (mapPath) => this.styleOverrides.viewFor(mapPath);
+      view.styleSource = (mapPath, map) => this.styleOverrides.viewFor(mapPath, map);
+      view.presetLibrary = () => this.settings.presetLibrary;
+      view.saveLibrary = (library) => {
+        this.settings.presetLibrary = library;
+        void this.saveSettings();
+      };
       return view;
     });
     this.registerExtensions([MAP_EXTENSION], VIEW_TYPE_MAP);
     this.mapIndex = registerMapLinkMaintenance(this, this.app);
-    registerNewMapFromImage(this, this.app);
+    registerNewMapFromImage(this, this.app, createObsidianNewMapDeps(this.app, () => this.settings));
     registerFindBrokenPins(this, this.app, () => this.mapIndex); // bead 6.7
     registerLinkHoverSource(this); // bead 6.2: page preview on pins
     this.addCommand({
@@ -98,6 +105,16 @@ export default class MythicalMapsPlugin extends Plugin {
         const view = activeMapView();
         if (!view?.canRedo) return false;
         if (!checking) view.redo();
+        return true;
+      },
+    });
+    this.addCommand({
+      id: MANAGE_PRESETS_COMMAND_ID,
+      name: MANAGE_PRESETS_TITLE,
+      checkCallback: (checking) => {
+        const view = activeMapView();
+        if (!view) return false;
+        if (!checking) view.openPresetManager();
         return true;
       },
     });

@@ -8,6 +8,8 @@
 import type { Op } from "./document";
 import { getFeature } from "./features";
 import type { FeaturePatch } from "./features";
+import { findPreset } from "./presets";
+import { useLibraryPreset, type LibraryPreset, type PresetChoice } from "./presetLibrary";
 import type { Feature, LatLng, MapDocument } from "./schema";
 
 export type CreatableKind = "pin" | "label";
@@ -27,18 +29,48 @@ export function creationParent(map: MapDocument, selectedId: string | null): str
   return selected.parentId ?? null;
 }
 
-/** The `insert` op for a new pin or label at `pos`: new id, default style (none stored), last child of the target folder. */
+export type { PresetChoice };
+
+type InsertOp = Extract<Op, { type: "insert" }>;
+type BatchOp = Extract<Op, { type: "batch" }>;
+
+/**
+ * The op for a new pin or label at `pos`: new id, last child of the target
+ * folder, no stored style. With a `choice` a pin also gets `preset`:
+ * a map preset is referenced as is (an id the map does not have is ignored);
+ * a library preset not yet in the map makes a `batch` of "add the copy, then
+ * insert", so one undo removes both. A label, no choice, or an unknown library
+ * preset gives the plain insert.
+ */
+export function createFeatureOp(map: MapDocument, kind: CreatableKind, pos: LatLng, selectedId: string | null): InsertOp;
 export function createFeatureOp(
   map: MapDocument,
   kind: CreatableKind,
   pos: LatLng,
   selectedId: string | null,
-): Extract<Op, { type: "insert" }> {
-  return {
+  choice?: PresetChoice,
+  library?: readonly LibraryPreset[],
+): InsertOp | BatchOp;
+export function createFeatureOp(
+  map: MapDocument,
+  kind: CreatableKind,
+  pos: LatLng,
+  selectedId: string | null,
+  choice?: PresetChoice,
+  library: readonly LibraryPreset[] = [],
+): InsertOp | BatchOp {
+  const insert: InsertOp = {
     type: "insert",
     feature: { type: kind, name: DEFAULT_NAMES[kind], pos: [pos[0], pos[1]] },
     placement: { parentId: creationParent(map, selectedId) },
   };
+  if (kind !== "pin" || !choice) return insert;
+  const withPreset = (preset: string): InsertOp => ({ ...insert, feature: { ...insert.feature, preset } as InsertOp["feature"] });
+  if (choice.source === "map") return findPreset(map, choice.id) ? withPreset(choice.id) : insert;
+  const used = useLibraryPreset(map, library, choice.id);
+  if (!used.ok) return insert;
+  const placed = withPreset(used.presetId);
+  return used.op ? { type: "batch", ops: [used.op, placed] } : placed;
 }
 
 /** Minimum vertices: a region needs 3, a path 2 (the schema's limits). */

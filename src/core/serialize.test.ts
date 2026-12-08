@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { validateMap, type Feature, type MapDocument } from "./schema";
+import { migrate } from "./parse";
+import { validateMap, type Feature, type MapDocument, type PinPreset } from "./schema";
 import { FEATURE_KEY_ORDER, STYLE_KEY_ORDER, sortFeatures, stringifyMap } from "./serialize";
 
 /** Deterministic PRNG (mulberry32) returning values in [0, 1). */
@@ -28,7 +29,7 @@ const keysOf = (v: unknown): string[] => Object.keys(v as object);
 
 const baseMap = (features: Feature[] = []): MapDocument => ({
   type: "mythical-map",
-  version: 1,
+  version: 2,
   image: { path: "Maps/a.png", width: 4096, height: 3072 },
   features,
 });
@@ -72,6 +73,13 @@ function generateMap(rand: () => number): MapDocument {
     maybe(() => ({ labelSize: pick(["xs", "md", "3xl"] as const), textColor: color(), textEffect: pick(["outline", "background"] as const), textEffectColor: color() }));
   const unit = () => Math.round(rand() * 100) / 100;
 
+  const pinPresets: PinPreset[] = Array.from({ length: int(4) }, (): PinPreset => ({
+    id: newId(),
+    name: pick(["Town", "Dungeon", "Ünïcødé ✦"]),
+    from: maybe(() => newId()),
+    style: maybe(() => ({ iconSize: "small" as const, iconColor: color(), iconGlyph: "castle", iconShape: pick(["pin", "flag"] as const) })),
+  }));
+
   const folders: string[] = [];
   const features: Feature[] = [];
   const count = int(12);
@@ -98,6 +106,8 @@ function generateMap(rand: () => number): MapDocument {
           type,
           pos: pair(),
           link: maybe(() => pick(["Westmarch", "Places/The Keep#Gate"])),
+          // A reference to a real preset, to an id that names none, or none.
+          preset: maybe(() => (pinPresets.length > 0 && rand() < 0.7 ? pick(pinPresets).id : "gone0000")),
           style: maybe(() => ({ iconSize: "small" as const, iconColor: color(), iconGlyph: "castle", iconShape: pick(["pin", "flag"] as const) })),
         };
         break;
@@ -134,9 +144,10 @@ function generateMap(rand: () => number): MapDocument {
   }
   return {
     type: "mythical-map",
-    version: 1,
+    version: 2,
     image: { path: "Maps/fixture.png", width: 1 + int(9000), height: 1 + int(9000) },
     viewport: maybe(() => ({ zoom: num(), center: pair() })),
+    ...(pinPresets.length > 0 ? { pinPresets } : {}),
     features,
   };
 }
@@ -146,13 +157,76 @@ const withoutUndefined = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
 
 // ---------------------------------------------------------------------------
 
+describe("stringifyMap pin presets (spec map-file \"Pin presets in the file\")", () => {
+  const base = {
+    type: "mythical-map",
+    version: 2,
+    image: { path: "Maps/a.png", width: 4096, height: 3072 },
+    viewport: { zoom: 2, center: [-96, 128] },
+    features: [
+      { rank: "a0", pos: [-1, 2], preset: "k3f9a2xq", link: "Note", name: "A", type: "pin", id: "p7d1w0ab" },
+    ],
+  };
+  const presets = [
+    { style: { iconSize: "small", iconColor: "#C0392B", iconGlyph: "castle" }, from: "lib00001", name: "Town", id: "k3f9a2xq" },
+    { name: "Camp", id: "p81mz0cd" },
+  ];
+
+  it("writes pinPresets between viewport and features, in stored order", () => {
+    const map = { ...base, pinPresets: presets } as unknown as MapDocument;
+    const out = JSON.parse(stringifyMap(map)) as Record<string, unknown>;
+    expect(keysOf(out)).toEqual(["type", "version", "image", "viewport", "pinPresets", "features"]);
+    const list = out.pinPresets as Record<string, unknown>[];
+    expect(list.map((p) => p.id)).toEqual(["k3f9a2xq", "p81mz0cd"]);
+  });
+
+  it("orders preset keys id, name, from, style and style keys as declared", () => {
+    const map = { ...base, pinPresets: presets } as unknown as MapDocument;
+    const out = JSON.parse(stringifyMap(map)) as { pinPresets: Record<string, unknown>[] };
+    expect(keysOf(out.pinPresets[0])).toEqual(["id", "name", "from", "style"]);
+    expect(keysOf(out.pinPresets[0]?.style)).toEqual(["iconGlyph", "iconColor", "iconSize"]);
+    expect(keysOf(out.pinPresets[1])).toEqual(["id", "name"]);
+  });
+
+  it("puts a pin's preset after its link", () => {
+    const map = { ...base, pinPresets: presets } as unknown as MapDocument;
+    const out = JSON.parse(stringifyMap(map)) as { features: Record<string, unknown>[] };
+    expect(keysOf(out.features[0])).toEqual(["id", "type", "name", "rank", "pos", "link", "preset"]);
+  });
+
+  it("omits pinPresets when absent or empty", () => {
+    expect(stringifyMap(base as unknown as MapDocument)).not.toContain("pinPresets");
+    expect(stringifyMap({ ...base, pinPresets: [] } as unknown as MapDocument)).not.toContain("pinPresets");
+  });
+
+  it("writes a map without presets exactly as before, apart from the version", () => {
+    const text = stringifyMap(base as unknown as MapDocument);
+    expect(text).toBe(stringifyMap({ ...base, pinPresets: undefined } as unknown as MapDocument));
+    expect(text.split("\n").filter((l) => l.includes("version"))).toEqual(['  "version": 2,']);
+  });
+
+  it("is stable: serialize, parse, serialize", () => {
+    const map = { ...base, pinPresets: presets } as unknown as MapDocument;
+    const once = stringifyMap(map);
+    const again = validateMap(JSON.parse(once));
+    expect(again.ok && stringifyMap(again.map)).toBe(once);
+  });
+
+  it("keeps a reference to a missing preset", () => {
+    const map = { ...base, features: [{ ...base.features[0], preset: "gone0000" }] } as unknown as MapDocument;
+    const again = validateMap(JSON.parse(stringifyMap(map)));
+    const pin = again.ok ? again.map.features[0] : undefined;
+    expect(pin?.type === "pin" && pin.preset).toBe("gone0000");
+  });
+});
+
 describe("stringifyMap", () => {
   it("writes document, image and viewport keys in fixed order", () => {
     const map = {
       features: [],
       viewport: { zoom: 2, center: [-96, 128] },
       image: { height: 3072, width: 4096, path: "Maps/a.png" },
-      version: 1,
+      version: 2,
       type: "mythical-map",
     } as unknown as MapDocument;
     const out = JSON.parse(stringifyMap(map)) as Record<string, unknown>;
@@ -166,7 +240,7 @@ describe("stringifyMap", () => {
       features: [],
       viewport: { zoom: 2, center: [-96, 128] },
       image: { height: 3072, width: 4096, path: "Maps/a.png" },
-      version: 1,
+      version: 2,
       type: "mythical-map",
     };
     const withScale = { ...base, scale: { perPixel: 0.05, unit: "mi" } } as unknown as MapDocument;
@@ -282,7 +356,7 @@ describe("stringifyMap", () => {
   it("uses 2-space indent and ends with exactly one trailing newline", () => {
     const text = stringifyMap(baseMap());
     expect(text).toBe(
-      '{\n  "type": "mythical-map",\n  "version": 1,\n  "image": {\n    "path": "Maps/a.png",\n    "width": 4096,\n    "height": 3072\n  },\n  "features": []\n}\n',
+      '{\n  "type": "mythical-map",\n  "version": 2,\n  "image": {\n    "path": "Maps/a.png",\n    "width": 4096,\n    "height": 3072\n  },\n  "features": []\n}\n',
     );
     expect(text.endsWith("}\n")).toBe(true);
     expect(text.endsWith("\n\n")).toBe(false);
@@ -305,11 +379,12 @@ describe("stringifyMap", () => {
   it("is stable on test-vault/Maps/all-types.map", () => {
     const fixture = fileURLToPath(new URL("../../test-vault/Maps/all-types.map", import.meta.url));
     const raw = readFileSync(fixture, "utf8");
-    const map = parse(raw);
+    const map = parse(JSON.stringify(migrate(JSON.parse(raw) as Record<string, unknown>)));
     const once = stringifyMap(map);
     const twice = stringifyMap(parse(once));
     expect(twice).toBe(once);
     const original = JSON.parse(raw) as MapDocument;
-    expect(JSON.parse(once)).toEqual({ ...original, features: sortFeatures(original.features) });
+    // The fixture is a version-1 file: parsing migrates it, so the output is version 2.
+    expect(JSON.parse(once)).toEqual({ ...original, version: 2, features: sortFeatures(original.features) });
   });
 });

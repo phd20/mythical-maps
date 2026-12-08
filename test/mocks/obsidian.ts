@@ -357,11 +357,19 @@ export class MockElement {
     else this.classes.delete(cls);
   }
   attributes: Record<string, string> = {};
+  removeAttribute(name: string): void {
+    delete this.attributes[name];
+  }
   setAttribute(name: string, value: string): void {
     this.attributes[name] = value;
   }
   /** Set by the mock `setIcon`. */
   icon: string | null = null;
+  /** Inline styles set with `setCssStyles`. */
+  cssStyles: Record<string, string> = {};
+  setCssStyles(styles: Record<string, string>): void {
+    Object.assign(this.cssStyles, styles);
+  }
   createEl(tag: string, o?: MockElementInfo | string, callback?: (el: MockElement) => void): MockElement {
     const el = new MockElement(tag);
     const info = typeof o === "string" ? { cls: o } : (o ?? {});
@@ -392,6 +400,10 @@ export class MockElement {
   /** Test helper: fire the element's click listeners. */
   click(): void {
     for (const cb of this.listeners.click ?? []) cb({ type: "click" });
+  }
+  /** Test helper: fire the listeners of an event (for example `change` on a `<select>` after setting `value`). */
+  fire(type: string): void {
+    for (const cb of this.listeners[type] ?? []) cb({ type });
   }
 }
 
@@ -533,6 +545,31 @@ export class MockComponent<T = unknown> {
     this.value = value;
     await this.changeHandler?.(value);
   }
+  // Button components (`addButton`, `addExtraButton`).
+  buttonText = "";
+  icon = "";
+  tooltip = "";
+  clickHandler: (() => unknown) | undefined;
+  setButtonText(text: string): this {
+    this.buttonText = text;
+    return this;
+  }
+  setIcon(icon: string): this {
+    this.icon = icon;
+    return this;
+  }
+  setTooltip(tooltip: string): this {
+    this.tooltip = tooltip;
+    return this;
+  }
+  onClick(cb: () => unknown): this {
+    this.clickHandler = cb;
+    return this;
+  }
+  /** Test helper: simulate a click on a button component. */
+  async click(): Promise<void> {
+    await this.clickHandler?.();
+  }
 }
 
 export class Setting {
@@ -572,6 +609,12 @@ export class Setting {
   }
   addColorPicker(cb: (component: never) => unknown): this {
     return this.add("color", cb);
+  }
+  addButton(cb: (component: never) => unknown): this {
+    return this.add("button", cb);
+  }
+  addExtraButton(cb: (component: never) => unknown): this {
+    return this.add("extra-button", cb);
   }
 }
 

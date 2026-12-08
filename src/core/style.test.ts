@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { FolderFeature, LabelFeature, PathFeature, PinFeature, RegionFeature } from "./schema";
-import { DEFAULT_STYLES, isValidHexColor, resolveStyle, type OverrideConfig } from "./style";
+import type { FolderFeature, LabelFeature, PathFeature, PinFeature, PinStyle, RegionFeature } from "./schema";
+import { DEFAULT_STYLES, isValidHexColor, resolveStyle, type OverrideConfig, type PresetLookup } from "./style";
 
 const DISABLED: OverrideConfig = { enabled: false };
 const ENABLED: OverrideConfig = {
@@ -131,5 +131,59 @@ describe("resolveStyle", () => {
     style.iconSize = "small";
     expect(f).toEqual(before);
     expect(DEFAULT_STYLES).toEqual(defaultsBefore);
+  });
+});
+
+describe("resolveStyle with pin presets (spec plugin-settings \"Style resolution order\")", () => {
+  const CASTLE: PinStyle = { iconGlyph: "castle", iconColor: "#C0392B" };
+  const presets: PresetLookup = (id) => (id === "town0001" ? CASTLE : undefined);
+
+  it("takes the preset's fields over the defaults", () => {
+    const style = resolveStyle(pin({ link: undefined, preset: "town0001" }), DEFAULT_STYLES, DISABLED, undefined, presets);
+    expect(style).toEqual({ iconGlyph: "castle", iconColor: "#C0392B", iconShape: "pin", iconSize: "medium" });
+  });
+
+  it("lets the pin's own style win field by field and fills the gaps from the preset", () => {
+    const style = resolveStyle(pin({ preset: "town0001", style: { iconColor: "#123456" } }), DEFAULT_STYLES, DISABLED, undefined, presets);
+    expect(style).toEqual({ iconGlyph: "castle", iconColor: "#123456", iconShape: "pin", iconSize: "medium" });
+  });
+
+  it("lets a valid frontmatter override win over the preset", () => {
+    const style = resolveStyle(pin({ preset: "town0001" }), DEFAULT_STYLES, ENABLED, { "faction-icon": "crown" }, presets);
+    expect(style.iconGlyph).toBe("crown");
+    expect(style.iconColor).toBe("#C0392B");
+  });
+
+  it("falls back to the preset when an override value is invalid", () => {
+    const style = resolveStyle(pin({ preset: "town0001" }), DEFAULT_STYLES, ENABLED, { "faction-color": "red" }, presets);
+    expect(style.iconColor).toBe("#C0392B");
+  });
+
+  it("resolves a preset that names nothing as no preset, and does not touch the pin", () => {
+    const p = pin({ preset: "gone0000", style: { iconSize: "small" } });
+    const before = JSON.stringify(p);
+    const style = resolveStyle(p, DEFAULT_STYLES, DISABLED, undefined, presets);
+    expect(style).toEqual({ ...DEFAULT_STYLES.pin, iconSize: "small" });
+    expect(JSON.stringify(p)).toBe(before);
+  });
+
+  it("resolves a pin with a preset but no lookup as no preset", () => {
+    expect(resolveStyle(pin({ preset: "town0001" }), DEFAULT_STYLES, DISABLED)).toEqual(DEFAULT_STYLES.pin);
+  });
+
+  it("uses the settings default pin style under the preset", () => {
+    const defaults = { ...DEFAULT_STYLES, pin: { ...DEFAULT_STYLES.pin, iconShape: "flag" as const, iconSize: "small" as const } };
+    const style = resolveStyle(pin({ preset: "town0001" }), defaults, DISABLED, undefined, presets);
+    expect(style).toEqual({ iconGlyph: "castle", iconColor: "#C0392B", iconShape: "flag", iconSize: "small" });
+  });
+
+  it("ignores undefined fields in a preset style", () => {
+    const lookup: PresetLookup = () => ({ iconGlyph: "castle", iconColor: undefined });
+    expect(resolveStyle(pin({ preset: "x1234567" }), DEFAULT_STYLES, DISABLED, undefined, lookup).iconColor).toBe("#A7A7A7");
+  });
+
+  it("does not apply presets to other feature types", () => {
+    const label: LabelFeature = { id: "l1234567", type: "label", rank: "a0", pos: [0, 0] };
+    expect(resolveStyle(label, DEFAULT_STYLES, DISABLED, undefined, presets)).toEqual(DEFAULT_STYLES.label);
   });
 });

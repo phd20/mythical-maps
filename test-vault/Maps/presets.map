@@ -1,0 +1,26 @@
+{
+  "type": "mythical-map",
+  "version": 2,
+  "image": { "path": "Maps/fixture-4k.png", "width": 4096, "height": 3072 },
+  "viewport": { "center": [-96, 128], "zoom": 2 },
+  "pinPresets": [
+    { "id": "mtown001", "name": "Town", "from": "libtown1", "style": {"iconGlyph": "castle", "iconColor": "#C0392B"} },
+    { "id": "mdungn01", "name": "Dungeon", "from": "libdung1", "style": {"iconGlyph": "skull", "iconColor": "#4A4A4A", "iconShape": "shield"} },
+    { "id": "mcamp001", "name": "Camp", "from": "libgone1", "style": {"iconGlyph": "tent", "iconColor": "#2E7D32"} }
+  ],
+  "features": [
+    { "id": "ptown001", "type": "pin", "name": "Westmarch", "rank": "a0", "pos": [-40, 60], "preset": "mtown001" },
+    { "id": "ptown002", "type": "pin", "name": "Harbour Town", "rank": "a1", "pos": [-60, 110], "preset": "mtown001" },
+    { "id": "ptown003", "type": "pin", "name": "Stonebridge", "rank": "a2", "pos": [-90, 80], "preset": "mtown001" },
+    { "id": "ptown004", "type": "pin", "name": "Ashford", "rank": "a3", "pos": [-120, 140], "preset": "mtown001" },
+    { "id": "ptown005", "type": "pin", "name": "Greywater (own colour)", "rank": "a4", "pos": [-150, 100], "preset": "mtown001", "style": {"iconColor": "#FF00FF"} },
+    { "id": "pdung001", "type": "pin", "name": "Sunken Crypt", "rank": "a5", "pos": [-30, 180], "preset": "mdungn01" },
+    { "id": "pdung002", "type": "pin", "name": "Goblin Warrens", "rank": "a6", "pos": [-70, 200], "preset": "mdungn01" },
+    { "id": "pdung003", "type": "pin", "name": "The Deep Mine", "rank": "a7", "pos": [-110, 220], "preset": "mdungn01" },
+    { "id": "pdung004", "type": "pin", "name": "Hollow Barrow", "rank": "a8", "pos": [-160, 190], "preset": "mdungn01" },
+    { "id": "pcamp001", "type": "pin", "name": "Bandit Camp", "rank": "a9", "pos": [-25, 20], "preset": "mcamp001" },
+    { "id": "pcamp002", "type": "pin", "name": "Ranger Post", "rank": "b0", "pos": [-100, 30], "preset": "mcamp001" },
+    { "id": "pcamp003", "type": "pin", "name": "Pilgrims' Rest", "rank": "b1", "pos": [-170, 50], "preset": "mcamp001" },
+    { "id": "pgone001", "type": "pin", "name": "Dangling preset", "rank": "b2", "pos": [-140, 240], "preset": "mgone001" }
+  ]
+}
