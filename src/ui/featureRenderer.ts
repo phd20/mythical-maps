@@ -28,6 +28,7 @@
  */
 import * as L from "leaflet";
 import { withElement } from "./elementIcon";
+import { keepScreenPixels, type ScreenPixelMarker } from "./subpixel";
 import type { Feature, LabelFeature, LatLng, MapDocument, PathFeature, PinFeature, RegionFeature } from "../core/schema";
 import {
   DEFAULT_STYLES,
@@ -257,8 +258,14 @@ export function createFeatureRenderer(map: L.Map, deps: FeatureRendererDeps): Fe
       }
       return prev;
     }
-    const marker = L.marker(f.pos, { icon: pinIcon(style, hasMap, problem), keyboard: false });
+    const marker = screenPixels(L.marker(f.pos, { icon: pinIcon(style, hasMap, problem), keyboard: false }));
     return { kind: "pin", layer: marker, iconKey: key, tooltipKey: "" };
+  }
+
+  /** Steady pins and labels during a continuous zoom (`subpixel.ts`). */
+  function screenPixels(marker: L.Marker): L.Marker {
+    keepScreenPixels(marker as unknown as ScreenPixelMarker<L.LatLng>);
+    return marker;
   }
 
   function drawLabel(f: LabelFeature, style: ResolvedLabelStyle, prev: Entry | undefined): Entry {
@@ -273,7 +280,7 @@ export function createFeatureRenderer(map: L.Map, deps: FeatureRendererDeps): Fe
       }
       return prev;
     }
-    const marker = L.marker(f.pos, { icon: labelIcon(text, style), keyboard: false });
+    const marker = screenPixels(L.marker(f.pos, { icon: labelIcon(text, style), keyboard: false }));
     return { kind: "label", layer: marker, iconKey: key, tooltipKey: "" };
   }
 

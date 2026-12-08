@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.2.1: steady zoom
+
+**Fixed**
+
+- **Swipe and pinch zoom no longer shake at the end.** As a trackpad zoom slowed down, pins, labels and shapes jumped back and forth by about a pixel against the map image. Now they move in single screen-pixel steps in one direction, and the zoom does not jump on its last frame. The zoom buttons were not affected.
+
 ## 0.2.0: pin presets
 
 **New**

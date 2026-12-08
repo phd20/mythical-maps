@@ -31,7 +31,8 @@ import { clampZoom, type ZoomLimits } from "./zoomLimits";
  * - LINE_PX / PAGE_PX: deltaMode 1 (Firefox mouse wheel, ~3 lines per notch → 120px → 0.4 zoom) and deltaMode 2.
  * - MAX_EVENT_ZOOM: cap per event, so one big mouse notch never jumps more than this.
  * - EASE_TAU_MS: easing time constant; ~63% of the remaining distance is covered per tau.
- * - EPSILON: the loop snaps to the target and stops once this close.
+ * - EPSILON: the loop snaps to the target and stops once this close. Small, so the
+ *   last snap is not seen: about 0.3 px across an image 4000 px wide on screen.
  */
 export const PIXEL_ZOOM_PER_PX = 1 / 300;
 export const PINCH_ZOOM_PER_PX = 1 / 100;
@@ -39,7 +40,7 @@ export const LINE_PX = 40;
 export const PAGE_PX = 800;
 export const MAX_EVENT_ZOOM = 0.5;
 export const EASE_TAU_MS = 100;
-export const EPSILON = 1e-3;
+export const EPSILON = 1e-4;
 /** Frame time used for the first frame and to cap long gaps (a background tab). */
 const DEFAULT_FRAME_MS = 16;
 const MAX_FRAME_MS = 100;
