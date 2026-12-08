@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased: pin presets
+## 0.2.0: pin presets
 
 **New**
 
