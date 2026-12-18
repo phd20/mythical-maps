@@ -141,11 +141,15 @@ function setup(opts: { zoom?: number; min?: number; max?: number } = {}) {
   const handle = attachSmoothWheelZoom(map, container as unknown as HTMLElement);
   let time = 0;
   let prevented = 0;
-  const wheel = (deltaY: number, extra: { ctrlKey?: boolean; deltaMode?: number; clientX?: number; clientY?: number } = {}) =>
+  const wheel = (
+    deltaY: number,
+    extra: { ctrlKey?: boolean; deltaMode?: number; clientX?: number; clientY?: number; buttons?: number } = {},
+  ) =>
     listeners.get("wheel")?.fn({
       deltaY,
       deltaMode: extra.deltaMode ?? 0,
       ctrlKey: extra.ctrlKey ?? false,
+      buttons: extra.buttons ?? 0,
       clientX: extra.clientX ?? 100,
       clientY: extra.clientY ?? 50,
       preventDefault: () => prevented++,
@@ -283,6 +287,39 @@ describe("attachSmoothWheelZoom", () => {
     expect(t.frames.size).toBe(0);
     expect(t.cancelled).toHaveLength(1);
     expect(t.listeners.has("wheel")).toBe(false);
+    expect(t.listeners.has("pointerdown")).toBe(false);
     t.handle.destroy();
+  });
+
+  it("stops easing on a press, so a drag started right after a zoom is the only thing moving the map", () => {
+    const t = setup({ zoom: 3 });
+    expect(t.listeners.get("pointerdown")?.options).toEqual({ capture: true });
+    t.wheel(-120);
+    t.frame();
+    t.frame();
+    const zoom = t.map.zoom;
+    const calls = t.calls.length;
+    expect(zoom).toBeGreaterThan(3);
+    t.listeners.get("pointerdown")?.fn({});
+    expect(t.frames.size).toBe(0);
+    // The drag moves the map; no setView from here may fight it.
+    t.map.center = { lat: -50, lng: 70 };
+    t.runAll();
+    expect(t.calls).toHaveLength(calls);
+    expect(t.map.zoom).toBe(zoom);
+    expect(t.map.center).toEqual({ lat: -50, lng: 70 });
+    // The next scroll starts a fresh gesture from the zoom the press left.
+    t.wheel(-30);
+    t.runAll();
+    expect(t.map.zoom).toBeCloseTo(zoom + 30 * PIXEL_ZOOM_PER_PX, 2);
+  });
+
+  it("ignores wheel events while a button is held (mid-drag)", () => {
+    const t = setup({ zoom: 3 });
+    t.wheel(-120, { buttons: 1 });
+    expect(t.prevented()).toBe(1);
+    expect(t.frames.size).toBe(0);
+    t.runAll();
+    expect(t.calls).toHaveLength(0);
   });
 });
