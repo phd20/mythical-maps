@@ -198,7 +198,10 @@ describe("zoom limits and opening viewport", () => {
     const handle = mountBaseMap(parent, { imageUrl: "x", width: 4096, height: 3072 });
     expect(lastMap().options.scrollWheelZoom).toBe(false);
     const el = children[0] as FakeEl;
-    expect(el.listeners).toEqual([["wheel", { passive: false }]]);
+    expect(el.listeners).toEqual([
+      ["wheel", { passive: false }],
+      ["pointerdown", { capture: true }],
+    ]);
     handle.destroy();
     expect(el.listeners).toEqual([]);
   });

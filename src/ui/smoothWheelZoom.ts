@@ -17,6 +17,11 @@
  *   window (pop-outs), eases the zoom toward the target with
  *   `setView(centre, z, { animate: false })` and stops once it arrives.
  *   Exponential easing never overshoots, so zoom stops cleanly at the limits.
+ * - Drag: a press on the map (`pointerdown`, capture phase) stops the easing
+ *   where it is, and wheel events with a button held are ignored. Leaflet's drag
+ *   moves the map pane from the position it read on press; a `setView` mid-drag
+ *   resets the pane and re-centres on the dragged view, so the drag offset was
+ *   counted twice and the map shot away (with inertia on release).
  *
  * The math is pure and exported for unit tests; `attachSmoothWheelZoom` is the
  * DOM/Leaflet-facing part.
@@ -92,7 +97,7 @@ function fromCentre(point: XY, size: XY): XY {
 }
 
 export interface SmoothWheelZoomHandle {
-  /** Remove the wheel listener and cancel any running frame. Idempotent. */
+  /** Remove the listeners and cancel any running frame. Idempotent. */
   destroy(): void;
 }
 
@@ -173,6 +178,8 @@ export function attachSmoothWheelZoom<C extends { lat: number; lng: number }>(
 
   const onWheel = (e: WheelEvent): void => {
     e.preventDefault();
+    // A drag is in progress: zooming now would fight it (see the header).
+    if (e.buttons) return;
     const dz = normaliseWheelDelta(e);
     if (dz === 0) return;
     // A fresh gesture starts from wherever the map is now (buttons, double-click, resize).
@@ -183,7 +190,14 @@ export function attachSmoothWheelZoom<C extends { lat: number; lng: number }>(
     if (frame === null && win) frame = win.requestAnimationFrame(tick);
   };
 
+  /** A press may start a drag: stop easing so nothing but the drag moves the map. */
+  const onPointerDown = (): void => {
+    stop();
+    point = null;
+  };
+
   container.addEventListener("wheel", onWheel, { passive: false });
+  container.addEventListener("pointerdown", onPointerDown, { capture: true });
 
   return {
     destroy: () => {
@@ -191,6 +205,7 @@ export function attachSmoothWheelZoom<C extends { lat: number; lng: number }>(
       destroyed = true;
       stop();
       container.removeEventListener("wheel", onWheel);
+      container.removeEventListener("pointerdown", onPointerDown, { capture: true });
     },
   };
 }
