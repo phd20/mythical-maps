@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.2.2: steady drag
+
+**Fixed**
+
+- **Dragging the map right after a scroll zoom no longer flings it away.** If you grabbed the map while a wheel or trackpad zoom was still easing to a stop, a small drag moved the map much further than the pointer and it shot out of view. Now a press stops the zoom where it is, and the map follows the pointer.
+
 ## 0.2.1: steady zoom
 
 **Fixed**
