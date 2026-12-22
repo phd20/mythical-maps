@@ -103,7 +103,7 @@ export function addImageLayer(map: L.Map, container: HTMLElement, options: Image
   let generation = 0;
 
   /** The container's own window (pop-outs have their own). */
-  const ownWindow = (): DecodeWindow => (container.ownerDocument.defaultView ?? window) as DecodeWindow;
+  const ownWindow = (): DecodeWindow => container.ownerDocument.defaultView ?? window;
 
   /** Display the copy that suits the size the image now has on screen. */
   const showLevel = (): void => {
