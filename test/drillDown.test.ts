@@ -122,7 +122,16 @@ describe("hover popup", () => {
     offsetWidth = 0;
     offsetHeight = 0;
     parent: FakeEl | null = null;
-    ownerDocument = { createElement: () => new FakeEl() };
+    ownerDocument = {};
+    createEl(_tag: string, o: { cls?: string; text?: string } = {}): FakeEl {
+      const el = new FakeEl();
+      el.className = o.cls ?? "";
+      el.textContent = o.text ?? "";
+      return this.appendChild(el);
+    }
+    createDiv(o?: { cls?: string; text?: string }): FakeEl {
+      return this.createEl("div", o);
+    }
     addEventListener(t: string, fn: (e: unknown) => void): void {
       (this.listeners[t] ??= []).push(fn);
     }

@@ -68,7 +68,7 @@ const MIME_TYPES: Record<string, string> = {
   avif: "image/avif",
 };
 
-type DecodeWindow = Window & typeof globalThis;
+type DecodeWindow = typeof window;
 
 /** The parts of Leaflet's overlay that adopting an element touches. */
 interface AdoptingOverlay {
@@ -103,7 +103,7 @@ export function addImageLayer(map: L.Map, container: HTMLElement, options: Image
   let generation = 0;
 
   /** The container's own window (pop-outs have their own). */
-  const ownWindow = (): DecodeWindow => (container.ownerDocument.defaultView ?? globalThis) as DecodeWindow;
+  const ownWindow = (): DecodeWindow => container.ownerDocument.defaultView ?? window;
 
   /** Display the copy that suits the size the image now has on screen. */
   const showLevel = (): void => {

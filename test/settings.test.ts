@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // The mock module is what vitest aliases `obsidian` to; import it directly for its test helpers.
-import { App, MockElement, type MockComponent, type Plugin as MockPlugin, type Setting } from "./mocks/obsidian";
+import { App, MockElement, type MockComponent, type Plugin as MockPlugin, Setting as MockSetting, type Setting } from "./mocks/obsidian";
 import MythicalMapsPlugin from "../src/main";
 import manifest from "../manifest.json";
 import { DEFAULT_SETTINGS, mergeSettings, toOverrideConfig } from "../src/obsidian/settings";
@@ -364,5 +364,41 @@ describe("settings tab: preset library (spec pin-presets \"Preset library\")", (
     await row("Add the library to new maps").components[0]?.change(true);
     expect(plugin.settings.seedNewMaps).toBe(true);
     expect((await plugin.loadData()).seedNewMaps).toBe(true);
+  });
+});
+
+describe("settings tab: declarative settings (Obsidian 1.13 and later)", () => {
+  type Row = { name: string; desc?: string; render(setting: Setting): void };
+  type Item = Row | { type: string; heading: string; items: Row[] };
+  const setup = async (library: unknown[] = []) => {
+    const plugin = newPlugin();
+    await plugin.saveData({ presetLibrary: library });
+    await plugin.onload();
+    const tab = tabsOf(plugin)[0] as unknown as MythicalMapsSettingTab;
+    const items = () => tab.getSettingDefinitions() as unknown as Item[];
+    const rows = () => items().flatMap((i) => ("items" in i ? i.items : [i]));
+    return { plugin, tab, items, rows };
+  };
+
+  it("defines the same rows and headings, in the same order, as display()", async () => {
+    const { tab, items } = await setup([{ id: "lib00001", name: "Town", style: {} }]);
+    tab.display();
+    const shown = (tab.containerEl as unknown as MockElement).settings.map((s) => [s.name, s.desc, s.heading]);
+    const defined = items().flatMap((i) =>
+      "items" in i ? [[i.heading, "", true], ...i.items.map((r) => [r.name, r.desc ?? "", false])] : [[i.name, i.desc ?? "", false]],
+    );
+    expect(defined).toEqual(shown);
+    expect(defined.map((d) => d[0])).toContain("Preset 1");
+  });
+
+  it("asks Obsidian to update after a preset is added, and then defines the new row", async () => {
+    const { tab, rows } = await setup();
+    let updates = 0;
+    (tab as unknown as { update(): void }).update = () => updates++;
+    const setting = new MockSetting(null as never);
+    rows().find((r) => r.name === "Add a preset")!.render(setting);
+    await setting.components[0]!.click();
+    expect(updates).toBe(1);
+    expect(rows().map((r) => r.name)).toContain("Preset 1");
   });
 });

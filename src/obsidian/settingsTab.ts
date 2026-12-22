@@ -1,4 +1,4 @@
-import { type App, type Plugin, PluginSettingTab, Setting } from "obsidian";
+import { type App, type Plugin, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
 import { addLibraryPreset, type LibraryPreset } from "../core/presetLibrary";
 import { ICON_SHAPES, ICON_SIZES } from "../core/schema";
 import { DEFAULT_STYLES, isValidHexColor } from "../core/style";
@@ -15,7 +15,24 @@ export interface SettingsHost extends Plugin {
   saveSettings(): Promise<void>;
 }
 
-/** Settings tab (spec plugin-settings "Settings tab"). Every change saves immediately. */
+/** One row of the tab: its texts, and what adds its controls. */
+interface SettingRow {
+  name: string;
+  desc?: string;
+  render(setting: Setting): void;
+}
+
+interface SettingSection {
+  heading?: string;
+  rows: SettingRow[];
+}
+
+/**
+ * Settings tab (spec plugin-settings "Settings tab"). Every change saves
+ * immediately. `sections()` describes the rows once: Obsidian 1.13 and later
+ * reads them through `getSettingDefinitions` (which also puts them in its
+ * settings search), and older versions through `display`.
+ */
 export class MythicalMapsSettingTab extends PluginSettingTab {
   constructor(
     app: App,
@@ -28,44 +45,44 @@ export class MythicalMapsSettingTab extends PluginSettingTab {
     return this.host.saveSettings();
   }
 
+  override getSettingDefinitions(): SettingDefinitionItem[] {
+    return this.sections().flatMap(({ heading, rows }): SettingDefinitionItem[] =>
+      heading === undefined ? rows : [{ type: "group", heading, items: rows }],
+    );
+  }
+
+  /** Used only before Obsidian 1.13. */
   override display(): void {
+    this.renderSections();
+  }
+
+  private renderSections(): void {
     const { containerEl } = this;
-    const s = this.host.settings;
     containerEl.empty();
+    for (const { heading, rows } of this.sections()) {
+      if (heading !== undefined) new Setting(containerEl).setName(heading).setHeading();
+      for (const row of rows) {
+        const setting = new Setting(containerEl).setName(row.name);
+        if (row.desc !== undefined) setting.setDesc(row.desc);
+        row.render(setting);
+      }
+    }
+  }
 
-    new Setting(containerEl)
-      .setName("Maps property")
-      .setDesc(`Frontmatter property on a note that lists its maps (default "${DEFAULT_SETTINGS.mapsProperty}").`)
-      .addText((text) =>
-        text
-          .setPlaceholder(DEFAULT_SETTINGS.mapsProperty)
-          .setValue(s.mapsProperty)
-          .onChange(async (value) => {
-            s.mapsProperty = value.trim() || DEFAULT_SETTINGS.mapsProperty;
-            await this.save();
-          }),
-      );
+  /** Draw the tab again after rows were added, removed or reset. */
+  private refresh(): void {
+    const tab = this as { update?: () => void }; // `update` exists from Obsidian 1.13
+    if (tab.update) tab.update();
+    else this.renderSections();
+  }
 
-    new Setting(containerEl).setName("Frontmatter style overrides").setHeading();
-
-    new Setting(containerEl)
-      .setName("Enable frontmatter style overrides")
-      .setDesc(
-        "Optional. Linked pins may take their icon, colour or shape from the linked note's frontmatter. " +
-          "Overrides only change how pins are drawn and are never written to map files.",
-      )
-      .addToggle((toggle) =>
-        toggle.setValue(s.overrides.enabled).onChange(async (value) => {
-          s.overrides.enabled = value;
-          await this.save();
-        }),
-      );
-
-    const overrideName = (name: string, key: "iconProperty" | "colorProperty" | "shapeProperty", placeholder: string) =>
-      new Setting(containerEl)
-        .setName(name)
-        .setDesc("Frontmatter property name. Leave empty to disable this override.")
-        .addText((text) =>
+  private sections(): SettingSection[] {
+    const s = this.host.settings;
+    const overrideRow = (name: string, key: "iconProperty" | "colorProperty" | "shapeProperty", placeholder: string): SettingRow => ({
+      name,
+      desc: "Frontmatter property name. Leave empty to disable this override.",
+      render: (setting) => {
+        setting.addText((text) =>
           text
             .setPlaceholder(placeholder)
             .setValue(s.overrides[key])
@@ -74,55 +91,111 @@ export class MythicalMapsSettingTab extends PluginSettingTab {
               await this.save();
             }),
         );
-    overrideName("Icon property", "iconProperty", "map-icon");
-    overrideName("Colour property", "colorProperty", "map-color");
-    overrideName("Shape property", "shapeProperty", "map-shape");
-
-    new Setting(containerEl).setName("Default pin style").setHeading();
-
-    new Setting(containerEl)
-      .setName("Glyph")
-      .setDesc("Lucide icon name used when a pin stores none.")
-      .addText((text) =>
-        text
-          .setPlaceholder(DEFAULT_SETTINGS.defaultPinStyle.iconGlyph)
-          .setValue(s.defaultPinStyle.iconGlyph)
-          .onChange(async (value) => {
-            s.defaultPinStyle.iconGlyph = value.trim() || DEFAULT_SETTINGS.defaultPinStyle.iconGlyph;
-            await this.save();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName("Colour")
-      .setDesc("Pin colour (#RRGGBB).")
-      .addColorPicker((picker) =>
-        picker.setValue(s.defaultPinStyle.iconColor).onChange(async (value) => {
-          if (!isValidHexColor(value)) return;
-          s.defaultPinStyle.iconColor = value.toUpperCase();
-          await this.save();
-        }),
-      );
-
-    new Setting(containerEl).setName("Shape").addDropdown((dropdown) => {
-      for (const shape of ICON_SHAPES) dropdown.addOption(shape, shape);
-      dropdown.setValue(s.defaultPinStyle.iconShape).onChange(async (value) => {
-        if (!isIconShape(value)) return;
-        s.defaultPinStyle.iconShape = value;
-        await this.save();
-      });
+      },
     });
-
-    new Setting(containerEl).setName("Size").addDropdown((dropdown) => {
-      for (const size of ICON_SIZES) dropdown.addOption(size, size);
-      dropdown.setValue(s.defaultPinStyle.iconSize).onChange(async (value) => {
-        if (!isIconSize(value)) return;
-        s.defaultPinStyle.iconSize = value;
-        await this.save();
-      });
-    });
-
-    this.displayLibrary(containerEl, s);
+    return [
+      {
+        rows: [
+          {
+            name: "Maps property",
+            desc: `Frontmatter property on a note that lists its maps (default "${DEFAULT_SETTINGS.mapsProperty}").`,
+            render: (setting) => {
+              setting.addText((text) =>
+                text
+                  .setPlaceholder(DEFAULT_SETTINGS.mapsProperty)
+                  .setValue(s.mapsProperty)
+                  .onChange(async (value) => {
+                    s.mapsProperty = value.trim() || DEFAULT_SETTINGS.mapsProperty;
+                    await this.save();
+                  }),
+              );
+            },
+          },
+        ],
+      },
+      {
+        heading: "Frontmatter style overrides",
+        rows: [
+          {
+            name: "Enable frontmatter style overrides",
+            desc:
+              "Optional. Linked pins may take their icon, colour or shape from the linked note's frontmatter. " +
+              "Overrides only change how pins are drawn and are never written to map files.",
+            render: (setting) => {
+              setting.addToggle((toggle) =>
+                toggle.setValue(s.overrides.enabled).onChange(async (value) => {
+                  s.overrides.enabled = value;
+                  await this.save();
+                }),
+              );
+            },
+          },
+          overrideRow("Icon property", "iconProperty", "map-icon"),
+          overrideRow("Colour property", "colorProperty", "map-color"),
+          overrideRow("Shape property", "shapeProperty", "map-shape"),
+        ],
+      },
+      {
+        heading: "Default pin style",
+        rows: [
+          {
+            name: "Glyph",
+            desc: "Lucide icon name used when a pin stores none.",
+            render: (setting) => {
+              setting.addText((text) =>
+                text
+                  .setPlaceholder(DEFAULT_SETTINGS.defaultPinStyle.iconGlyph)
+                  .setValue(s.defaultPinStyle.iconGlyph)
+                  .onChange(async (value) => {
+                    s.defaultPinStyle.iconGlyph = value.trim() || DEFAULT_SETTINGS.defaultPinStyle.iconGlyph;
+                    await this.save();
+                  }),
+              );
+            },
+          },
+          {
+            name: "Colour",
+            desc: "Pin colour (#RRGGBB).",
+            render: (setting) => {
+              setting.addColorPicker((picker) =>
+                picker.setValue(s.defaultPinStyle.iconColor).onChange(async (value) => {
+                  if (!isValidHexColor(value)) return;
+                  s.defaultPinStyle.iconColor = value.toUpperCase();
+                  await this.save();
+                }),
+              );
+            },
+          },
+          {
+            name: "Shape",
+            render: (setting) => {
+              setting.addDropdown((dropdown) => {
+                for (const shape of ICON_SHAPES) dropdown.addOption(shape, shape);
+                dropdown.setValue(s.defaultPinStyle.iconShape).onChange(async (value) => {
+                  if (!isIconShape(value)) return;
+                  s.defaultPinStyle.iconShape = value;
+                  await this.save();
+                });
+              });
+            },
+          },
+          {
+            name: "Size",
+            render: (setting) => {
+              setting.addDropdown((dropdown) => {
+                for (const size of ICON_SIZES) dropdown.addOption(size, size);
+                dropdown.setValue(s.defaultPinStyle.iconSize).onChange(async (value) => {
+                  if (!isIconSize(value)) return;
+                  s.defaultPinStyle.iconSize = value;
+                  await this.save();
+                });
+              });
+            },
+          },
+        ],
+      },
+      this.librarySection(s),
+    ];
   }
 
   /**
@@ -130,41 +203,50 @@ export class MythicalMapsSettingTab extends PluginSettingTab {
    * a template: a map copies it when it is used, so editing or deleting an
    * entry here never changes a map. Each row edits one entry; every change saves.
    */
-  private displayLibrary(containerEl: HTMLElement, s: MythicalMapsSettings): void {
-    new Setting(containerEl).setName("Pin preset library").setHeading();
-
-    new Setting(containerEl)
-      .setName("Add the library to new maps")
-      .setDesc("Copy every library preset into each map made with New map from image.")
-      .addToggle((toggle) =>
-        toggle.setValue(s.seedNewMaps).onChange(async (value) => {
-          s.seedNewMaps = value;
-          await this.save();
-        }),
-      );
-
-    s.presetLibrary.forEach((preset, index) => this.displayLibraryRow(containerEl, s, preset, index));
-
-    new Setting(containerEl)
-      .setName("Add a preset")
-      .setDesc("A map copies a library preset when you use it. Changing or deleting one here never changes a map.")
-      .addButton((button) =>
-        button.setButtonText("Add preset").onClick(async () => {
-          const added = addLibraryPreset(s.presetLibrary, { name: NEW_PRESET_NAME });
-          if (!added.ok) return;
-          s.presetLibrary = added.library;
-          await this.save();
-          this.display();
-        }),
-      );
+  private librarySection(s: MythicalMapsSettings): SettingSection {
+    return {
+      heading: "Pin preset library",
+      rows: [
+        {
+          name: "Add the library to new maps",
+          desc: "Copy every library preset into each map made with New map from image.",
+          render: (setting) => {
+            setting.addToggle((toggle) =>
+              toggle.setValue(s.seedNewMaps).onChange(async (value) => {
+                s.seedNewMaps = value;
+                await this.save();
+              }),
+            );
+          },
+        },
+        ...s.presetLibrary.map((preset, index) => ({
+          name: `Preset ${index + 1}`,
+          render: (setting: Setting) => this.renderLibraryRow(setting, s, preset),
+        })),
+        {
+          name: "Add a preset",
+          desc: "A map copies a library preset when you use it. Changing or deleting one here never changes a map.",
+          render: (setting) => {
+            setting.addButton((button) =>
+              button.setButtonText("Add preset").onClick(async () => {
+                const added = addLibraryPreset(s.presetLibrary, { name: NEW_PRESET_NAME });
+                if (!added.ok) return;
+                s.presetLibrary = added.library;
+                await this.save();
+                this.refresh();
+              }),
+            );
+          },
+        },
+      ],
+    };
   }
 
-  private displayLibraryRow(containerEl: HTMLElement, s: MythicalMapsSettings, preset: LibraryPreset, index: number): void {
+  private renderLibraryRow(row: Setting, s: MythicalMapsSettings, preset: LibraryPreset): void {
     const edit = async (change: (style: LibraryPreset["style"]) => void): Promise<void> => {
       change(preset.style);
       await this.save();
     };
-    const row = new Setting(containerEl).setName(`Preset ${index + 1}`);
     row.addText((text) =>
       text
         .setPlaceholder("Name")
@@ -235,7 +317,7 @@ export class MythicalMapsSettingTab extends PluginSettingTab {
           await edit((style) => {
             delete style.iconColor;
           });
-          this.display();
+          this.refresh();
         }),
     );
     row.addExtraButton((button) =>
@@ -245,7 +327,7 @@ export class MythicalMapsSettingTab extends PluginSettingTab {
         .onClick(async () => {
           s.presetLibrary = s.presetLibrary.filter((p) => p.id !== preset.id);
           await this.save();
-          this.display();
+          this.refresh();
         }),
     );
   }

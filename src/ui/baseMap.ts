@@ -100,8 +100,8 @@ export type MountBaseMap = (parent: HTMLElement, options: BaseMapOptions) => Bas
 
 /** The container's own window's ResizeObserver (pop-out safe), if there is one. */
 function resizeObserverFor(el: HTMLElement): typeof ResizeObserver | undefined {
-  const win = el.ownerDocument?.defaultView as (Window & typeof globalThis) | null | undefined;
-  return win?.ResizeObserver ?? (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+  const win = el.ownerDocument?.defaultView as typeof window | null | undefined;
+  return (win ?? window).ResizeObserver;
 }
 
 export const mountBaseMap: MountBaseMap = (parent, options) => {

@@ -129,7 +129,7 @@ function mirrorDraggingClass(main: ShimWindow, self: unknown, method: string): v
  * because Leaflet captures handler references when a map or draggable is enabled.
  * Returns the list of `path.method` names that were patched.
  */
-export function installPopoutShim(L: ShimLeaflet, main: ShimWindow = globalThis as unknown as ShimWindow): string[] {
+export function installPopoutShim(L: ShimLeaflet, main: ShimWindow = window as unknown as ShimWindow): string[] {
   const patched: string[] = [];
   for (const { path, methods, owner } of PATCH_TABLE) {
     const proto = lookup(L, path) as (Record<string | symbol, unknown> & object) | undefined;

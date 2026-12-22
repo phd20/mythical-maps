@@ -13,7 +13,7 @@ Interactive tabletop RPG maps inside [Obsidian](https://obsidian.md). Drop pins,
 
 ## Requirements
 
-- Obsidian 1.5.7 or newer on desktop.
+- Obsidian 1.7.2 or newer on desktop.
 - A map image: png, jpg, jpeg, webp, gif, bmp, avif or svg. Images up to about 8000 pixels wide are the target.
 
 ## Install

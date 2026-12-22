@@ -114,19 +114,19 @@ export function createLinkInteractions(ctx: LinkActionContext): FeatureInteracti
     void ctx.app.workspace.openLinkText(map.path, sourcePath, Keymap.isModEvent(event));
   };
   let popup: HTMLElement | null = null;
-  let closeTimer: ReturnType<typeof setTimeout> | null = null;
+  let closeTimer: number | null = null;
   const closePopup = (): void => {
-    if (closeTimer !== null) clearTimeout(closeTimer);
+    if (closeTimer !== null) window.clearTimeout(closeTimer);
     closeTimer = null;
     popup?.remove();
     popup = null;
   };
   const scheduleClose = (): void => {
-    if (closeTimer !== null) clearTimeout(closeTimer);
-    closeTimer = setTimeout(closePopup, POPUP_CLOSE_DELAY);
+    if (closeTimer !== null) window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(closePopup, POPUP_CLOSE_DELAY);
   };
   const cancelClose = (): void => {
-    if (closeTimer !== null) clearTimeout(closeTimer);
+    if (closeTimer !== null) window.clearTimeout(closeTimer);
     closeTimer = null;
   };
   /** A linked pin's link, where it resolves from, and what is wrong with it; null otherwise. */
@@ -144,31 +144,24 @@ export function createLinkInteractions(ctx: LinkActionContext): FeatureInteracti
     closePopup();
     const root = targetEl.closest<HTMLElement>(".mythical-map-view");
     if (!root) return;
-    const doc = targetEl.ownerDocument;
-    const box = doc.createElement("div");
-    box.className = "mythical-map-drilldown-popup";
+    const box = root.createDiv({ cls: "mythical-map-drilldown-popup" });
     for (const item of items) {
-      const button = doc.createElement("button");
-      button.className = "mythical-map-drilldown-item";
-      button.textContent = item.title;
+      const button = box.createEl("button", { cls: "mythical-map-drilldown-item", text: item.title });
       button.addEventListener("click", (e) => {
         closePopup();
         item.run(e);
       });
-      box.appendChild(button);
     }
     box.addEventListener("mouseenter", cancelClose);
     box.addEventListener("mouseleave", scheduleClose);
     targetEl.addEventListener("mouseleave", scheduleClose, { once: true });
-    // Appended before placing, so its size can be measured.
-    root.appendChild(box);
     popup = box;
     const host = root.getBoundingClientRect();
     const { left, top } = placePopup(
       targetEl.getBoundingClientRect(),
       host,
       { width: box.offsetWidth, height: box.offsetHeight },
-      doc.defaultView?.innerHeight ?? host.bottom,
+      targetEl.ownerDocument.defaultView?.innerHeight ?? host.bottom,
     );
     box.style.left = `${left}px`;
     box.style.top = `${top}px`;

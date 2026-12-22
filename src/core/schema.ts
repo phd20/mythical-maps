@@ -150,8 +150,7 @@ export const scaleSchema = z.strictObject({
   unit: z.string({ error: requiredError("unit") }).trim().min(1, "unit must not be empty"),
   perPixel: z
     .number({ error: requiredError("perPixel") })
-    .positive("perPixel must be greater than 0")
-    .finite("perPixel must be a finite number"),
+    .positive("perPixel must be greater than 0"),
 });
 
 export const viewportSchema = z.strictObject({
