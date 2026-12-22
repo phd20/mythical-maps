@@ -2,7 +2,7 @@
   "id": "mythical-maps",
   "name": "Mythical Maps",
   "version": "1.0.0",
-  "minAppVersion": "1.5.7",
+  "minAppVersion": "1.7.2",
   "description": "TTRPG maps as first-class .map files: pins, labels, regions and paths linked to your notes, with no code blocks in notes.",
   "author": "PhD20",
   "authorUrl": "https://github.com/PhD20",

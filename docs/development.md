@@ -1,6 +1,6 @@
 # Development
 
-Requirements: Node.js 22.12 or newer and Obsidian 1.5.7 or newer.
+Requirements: Node.js 22.12 or newer and Obsidian 1.7.2 or newer.
 
 ```bash
 npm install
