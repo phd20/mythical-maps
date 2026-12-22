@@ -2,8 +2,8 @@
 //   node esbuild.config.mjs production  → ./main.js (minified, no sourcemap)
 //   node esbuild.config.mjs dev         → watch build into test-vault/.obsidian/plugins/mythical-maps/
 import esbuild from "esbuild";
-import builtins from "builtin-modules";
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { builtinModules } from "node:module";
 import { join } from "node:path";
 
 const mode = process.argv[2] === "dev" ? "dev" : "production";
@@ -35,7 +35,7 @@ const context = await esbuild.context({
     "electron",
     "@codemirror/*",
     "@lezer/*",
-    ...builtins,
+    ...builtinModules,
   ],
   format: "cjs",
   target: "es2020",

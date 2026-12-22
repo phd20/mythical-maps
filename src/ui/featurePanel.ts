@@ -207,7 +207,7 @@ export class FeaturePanel {
     rowEl.addEventListener("contextmenu", (evt) => {
       if (!this.host.contextMenu) return;
       (evt as Event).preventDefault();
-      this.host.contextMenu(feature.id, evt as MouseEvent);
+      this.host.contextMenu(feature.id, evt);
     });
     if (isFolder) {
       rowEl.addEventListener("dblclick", () => this.beginRename(feature.id));
@@ -268,7 +268,7 @@ export class FeaturePanel {
       if (this.pendingRender || !commit) this.render();
     };
     input.addEventListener("keydown", (evt) => {
-      const key = (evt as KeyboardEvent).key;
+      const key = evt.key;
       (evt as Event).stopPropagation();
       if (key === "Enter") finish(true);
       else if (key === "Escape") finish(false);
@@ -293,7 +293,7 @@ export class FeaturePanel {
     rowEl.addEventListener("dragstart", (evt) => {
       if (this.renamingId !== null) return;
       this.dragId = id;
-      const dt = (evt as DragEvent).dataTransfer;
+      const dt = evt.dataTransfer;
       if (dt) {
         dt.effectAllowed = "move";
         dt.setData("text/plain", id);
@@ -306,7 +306,7 @@ export class FeaturePanel {
       rowEl.removeClass("is-dragging");
     });
     rowEl.addEventListener("dragover", (evt) => {
-      const zone = this.zoneAt(evt as DragEvent, rowEl, isFolder);
+      const zone = this.zoneAt(evt, rowEl, isFolder);
       const plan = this.dragId !== null && this.map ? planDrop(this.map, this.dragId, id, zone) : null;
       this.clearDropMarks();
       if (!plan?.ok) {
@@ -320,7 +320,7 @@ export class FeaturePanel {
     rowEl.addEventListener("dragleave", () => this.clearDropMarks());
     rowEl.addEventListener("drop", (evt) => {
       (evt as Event).preventDefault();
-      const zone = this.zoneAt(evt as DragEvent, rowEl, isFolder);
+      const zone = this.zoneAt(evt, rowEl, isFolder);
       const dragId = this.dragId;
       this.dragId = null;
       this.clearDropMarks();

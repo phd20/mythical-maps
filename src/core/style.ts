@@ -93,7 +93,7 @@ function merge<T extends object>(defaults: T, stored: Partial<T> | undefined): T
   if (stored) {
     for (const key of Object.keys(stored) as (keyof T)[]) {
       const value = stored[key];
-      if (value !== undefined) out[key] = value as T[keyof T];
+      if (value !== undefined) out[key] = value;
     }
   }
   return out;

@@ -33,8 +33,8 @@ describe("MythicalMapsPlugin", () => {
     ]);
   });
 
-  it("has the expected manifest id and is not desktop-only", () => {
+  it("has the expected manifest id and is desktop only", () => {
     expect(manifest.id).toBe("mythical-maps");
-    expect(manifest.isDesktopOnly).toBe(false);
+    expect(manifest.isDesktopOnly).toBe(true);
   });
 });

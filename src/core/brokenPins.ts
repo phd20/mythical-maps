@@ -61,7 +61,7 @@ export function relinkInText(text: string, featureId: string, link: string, head
   const features = parsed.map.features.map((f) => {
     if (f.id !== featureId || f.type !== "pin") return f;
     found = true;
-    return { ...f, ...linkPatch(f, link, heading) } as typeof f;
+    return { ...f, ...linkPatch(f, link, heading) };
   });
   if (!found) return text;
   return stringifyMap({ ...parsed.map, features });

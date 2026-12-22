@@ -47,8 +47,7 @@ export class SetScaleModal extends Modal {
     contentEl.empty();
     contentEl.createEl("h3", { text: SCALE_TITLE });
     contentEl.createEl("p", { text: LABELS[this.request.mode] });
-    const row = contentEl.createDiv();
-    row.setAttribute("style", "display: flex; gap: 8px; margin-bottom: 8px;");
+    const row = contentEl.createDiv({ cls: "mythical-map-view mythical-map-scale-row" });
     this.distanceEl = row.createEl("input", { type: "text", placeholder: "Distance" });
     this.distanceEl.setAttribute("aria-label", "Distance");
     this.unitEl = row.createEl("input", { type: "text", placeholder: "Unit" });
@@ -59,11 +58,10 @@ export class SetScaleModal extends Modal {
     const list = row.createEl("datalist");
     list.setAttribute("id", listId);
     for (const unit of COMMON_UNITS) list.createEl("option", { value: unit });
-    this.errorEl = contentEl.createEl("p");
-    this.errorEl.setAttribute("style", "min-height: 1.4em; color: var(--text-error);");
+    this.errorEl = contentEl.createEl("p", { cls: "mythical-map-view mythical-map-dialog-error" });
     for (const input of [this.distanceEl, this.unitEl]) {
       input.addEventListener("keydown", (event) => {
-        if ((event as KeyboardEvent).key === "Enter") this.submit();
+        if (event.key === "Enter") this.submit();
       });
     }
     const buttons = contentEl.createDiv({ cls: "modal-button-container" });

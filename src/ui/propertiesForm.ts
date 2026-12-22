@@ -20,6 +20,7 @@ import {
   buildPatch,
   buildRangePatch,
   fieldsFor,
+  fieldText,
   fieldValue,
   inheritedStyleValue,
   linkPatch,
@@ -387,7 +388,7 @@ export class PropertiesForm {
       });
       input.addEventListener("change", () => this.commitRange(control, minInput.value, maxInput.value));
       input.addEventListener("keydown", (evt) => {
-        if ((evt as KeyboardEvent).key === "Escape") this.revert(control);
+        if (evt.key === "Escape") this.revert(control);
       });
     }
   }
@@ -432,7 +433,7 @@ export class PropertiesForm {
     }
     this.clearError(control);
     const stored = fieldValue(feature, spec);
-    const next = spec.kind === "boolean" ? result.value === true : String(result.value ?? "");
+    const next = spec.kind === "boolean" ? result.value === true : fieldText(result.value);
     if (next === stored) {
       control.sync(feature); // e.g. trimmed whitespace
       return;

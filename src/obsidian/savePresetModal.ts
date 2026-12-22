@@ -59,10 +59,9 @@ export class SavePresetModal extends Modal {
     }
     this.scopeEl.value = locked ? "library" : "map";
     if (locked) contentEl.createEl("p", { text: LOCKED_SCOPE_REASON });
-    this.errorEl = contentEl.createEl("p");
-    this.errorEl.setAttribute("style", "min-height: 1.4em; color: var(--text-error);");
+    this.errorEl = contentEl.createEl("p", { cls: "mythical-map-view mythical-map-dialog-error" });
     this.nameEl.addEventListener("keydown", (event) => {
-      if ((event as KeyboardEvent).key === "Enter") this.save();
+      if (event.key === "Enter") this.save();
     });
     const buttons = contentEl.createDiv({ cls: "modal-button-container" });
     buttons.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());

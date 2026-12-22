@@ -52,9 +52,8 @@ export const LOCKED_HINT = "Unlock the map to change the scale.";
 export const CALIBRATE_HINT = "Click two points that are a known distance apart.";
 
 export function createMeasureLayer(map: L.Map, parent: HTMLElement, handlers: MeasureHandlers): MeasureHandle {
-  const pane = map.createPane(PANE);
-  pane.style.zIndex = "650";
-  pane.style.pointerEvents = "none";
+  // Stacking and click-through are in styles.css (`leaflet-mythicalMeasure-pane`).
+  map.createPane(PANE);
 
   let active = false;
   let route: Route = EMPTY_ROUTE;
@@ -78,7 +77,7 @@ export function createMeasureLayer(map: L.Map, parent: HTMLElement, handlers: Me
     const points = route.points;
     if (points.length === 0) return;
     if (points.length > 1) drawn.push(L.polyline([...points], { ...ROUTE_STYLE, pane: PANE }).addTo(map));
-    for (const p of points) drawn.push(L.circleMarker(p as L.LatLngExpression, { ...POINT_STYLE, pane: PANE }).addTo(map));
+    for (const p of points) drawn.push(L.circleMarker(p, { ...POINT_STYLE, pane: PANE }).addTo(map));
   };
 
   /** A readout button; `needsUnlock` ones are disabled, with the reason as hover text, while locked. */

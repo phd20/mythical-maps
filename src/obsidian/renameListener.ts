@@ -25,7 +25,7 @@ export interface RenameHandlerDeps {
   /** Atomically transform a map file's text (Obsidian's `vault.process`). Skips missing files. */
   process(mapPath: string, fn: (text: string) => string): Promise<void>;
   /** Shortest linktext for `newPath` as seen from `mapPath`. */
-  linktextFor(newPath: string, mapPath: string): string;
+  linktextFor: (newPath: string, mapPath: string) => string;
   /** Resolver for the vault state after the rename. */
   resolveNow: LinkResolver;
 }
