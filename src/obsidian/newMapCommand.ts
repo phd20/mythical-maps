@@ -86,10 +86,10 @@ export async function createMapFromImage(image: TFile, deps: NewMapDeps): Promis
   return file;
 }
 
-/** Load the image from its resource URL in the active window's document and read its natural size. */
+/** Load the image from its resource URL and read its natural size. */
 export function readImageSizeFromVault(app: App, file: TFile): Promise<ImageSize> {
   return new Promise((resolve, reject) => {
-    const img = activeDocument.createElement("img");
+    const img = createEl("img");
     img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
     img.onerror = () => reject(new Error(`Failed to load ${file.path}`));
     img.src = app.vault.getResourcePath(file);
