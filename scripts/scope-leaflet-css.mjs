@@ -8,6 +8,7 @@
 //
 // Declarations that reference url(...) (marker and layer-control images, IE VML
 // behaviour) are dropped: the plugin draws its own icons and bundles no images.
+// Fallback values that a later declaration of the same rule overrides are dropped too.
 // The output is deterministic, so a test can assert the committed copy is current.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -90,6 +91,20 @@ export function scopeSelector(selector) {
   return `${SCOPE} ${selector}`;
 }
 
+/**
+ * Keep only the declaration that wins for each property. Leaflet repeats a
+ * property to give old browsers a fallback (`cursor: -webkit-grab; cursor: grab`),
+ * and Obsidian's Chromium supports the last value of each. An `!important`
+ * declaration is only dropped for a later one that is also `!important`.
+ */
+export function dropFallbacks(declarations) {
+  const property = (d) => d.slice(0, d.indexOf(":")).trim().toLowerCase();
+  const important = (d) => /!\s*important$/i.test(d);
+  return declarations.filter(
+    (d, i) => !declarations.slice(i + 1).some((later) => property(later) === property(d) && (important(later) || !important(d))),
+  );
+}
+
 function scopeNodes(nodes) {
   const out = [];
   for (const n of nodes) {
@@ -98,7 +113,7 @@ function scopeNodes(nodes) {
       if (children.length > 0) out.push({ ...n, children });
       continue;
     }
-    const declarations = n.declarations.filter((d) => !/url\(/i.test(d));
+    const declarations = dropFallbacks(n.declarations.filter((d) => !/url\(/i.test(d)));
     if (declarations.length === 0) continue;
     out.push({ kind: "rule", selectors: n.selectors.map(scopeSelector), declarations });
   }

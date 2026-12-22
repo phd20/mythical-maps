@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   allSelectors,
+  dropFallbacks,
   BEGIN_MARKER,
   END_MARKER,
   expectedStyles,
@@ -84,6 +85,12 @@ describe("scope-leaflet-css", () => {
         "",
       ].join("\n"),
     );
+  });
+
+  it("keeps only the winning declaration of a repeated property", () => {
+    expect(dropFallbacks(["cursor: -webkit-grab", "color: red", "cursor: grab"])).toEqual(["color: red", "cursor: grab"]);
+    expect(dropFallbacks(["top: 0 !important", "top: 1px"])).toEqual(["top: 0 !important", "top: 1px"]);
+    expect(dropFallbacks(["top: 0 !important", "top: 1px !important"])).toEqual(["top: 1px !important"]);
   });
 
   it("spliceGenerated replaces the marked section and is idempotent", () => {
