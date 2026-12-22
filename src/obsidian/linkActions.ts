@@ -114,19 +114,19 @@ export function createLinkInteractions(ctx: LinkActionContext): FeatureInteracti
     void ctx.app.workspace.openLinkText(map.path, sourcePath, Keymap.isModEvent(event));
   };
   let popup: HTMLElement | null = null;
-  let closeTimer: ReturnType<typeof setTimeout> | null = null;
+  let closeTimer: number | null = null;
   const closePopup = (): void => {
-    if (closeTimer !== null) clearTimeout(closeTimer);
+    if (closeTimer !== null) window.clearTimeout(closeTimer);
     closeTimer = null;
     popup?.remove();
     popup = null;
   };
   const scheduleClose = (): void => {
-    if (closeTimer !== null) clearTimeout(closeTimer);
-    closeTimer = setTimeout(closePopup, POPUP_CLOSE_DELAY);
+    if (closeTimer !== null) window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(closePopup, POPUP_CLOSE_DELAY);
   };
   const cancelClose = (): void => {
-    if (closeTimer !== null) clearTimeout(closeTimer);
+    if (closeTimer !== null) window.clearTimeout(closeTimer);
     closeTimer = null;
   };
   /** A linked pin's link, where it resolves from, and what is wrong with it; null otherwise. */

@@ -372,7 +372,7 @@ export function createFeatureRenderer(map: L.Map, deps: FeatureRendererDeps): Fe
     render(model, view = {}) {
       if (destroyed) return;
       // Dev-only timing (bead 8.1): set `window.__MM_PERF__ = true` in dev tools to log render time.
-      const perf = (globalThis as { __MM_PERF__?: boolean }).__MM_PERF__ === true;
+      const perf = (window as { __MM_PERF__?: boolean }).__MM_PERF__ === true;
       const t0 = perf ? performance.now() : 0;
       const resolve = view.resolveStyle ?? defaultResolve;
       const isVisible = view.isVisible ?? (() => true);

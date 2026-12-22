@@ -17,10 +17,10 @@ export interface BrokenLinksHost {
 export const REFRESH_DELAY = 100;
 
 export function registerBrokenLinks(host: BrokenLinksHost, app: App, openViews: () => StyledMapView[]): { refresh(): void } {
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let timer: number | null = null;
   const refresh = (): void => {
-    if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(() => {
+    if (timer !== null) window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
       timer = null;
       for (const view of openViews()) view.refreshStyles();
     }, REFRESH_DELAY);
