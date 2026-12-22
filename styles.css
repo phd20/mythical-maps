@@ -1582,7 +1582,25 @@
   display: block;
 }
 
+/* Dialogs: the elements carry mythical-map-view themselves, because a dialog is outside the map view. */
+.mythical-map-view.mythical-map-dialog-error {
+  min-height: 1.4em;
+  color: var(--text-error);
+}
+
+.mythical-map-view.mythical-map-scale-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
 /* Measuring and the map scale (add-distance-scale) */
+/* The route's pane: above the features, and clicks pass through it. */
+.mythical-map-view .leaflet-pane.leaflet-mythicalMeasure-pane {
+  z-index: 650;
+  pointer-events: none;
+}
+
 .mythical-map-view .mythical-map-measure {
   position: absolute;
   /* Hangs from the toolbar, under it. */

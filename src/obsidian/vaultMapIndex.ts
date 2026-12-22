@@ -11,7 +11,7 @@
  * tested without Obsidian; `createObsidianMapIndexDeps` adapts the real App.
  * Invalid maps are kept with `ok: false` and no links. Nothing here throws.
  */
-import type { App, Plugin, TAbstractFile, TFile } from "obsidian";
+import type { App, Plugin, TAbstractFile } from "obsidian";
 import { parseMap } from "../core/parse";
 import { collectLinks, splitLinktext, type LinkInfo, type LinkResolver } from "../core/links";
 import { MAP_EXTENSION } from "./constants";
@@ -50,7 +50,7 @@ const isMapPath = (path: string): boolean => path.endsWith(`.${MAP_EXTENSION}`);
 
 /** A TFile (not a folder) with the `.map` extension. Duck-typed so no runtime import of `obsidian` is needed. */
 const isMapFile = (file: TAbstractFile): boolean =>
-  "extension" in file && (file as TFile).extension === MAP_EXTENSION;
+  "extension" in file && file.extension === MAP_EXTENSION;
 
 export class VaultMapIndex {
   private readonly entries = new Map<string, MapIndexEntry>();

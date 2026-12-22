@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { circleMarkers, featureLayers, MockMap, map as createMap } from "./mocks/leaflet";
 import { MockElement } from "./mocks/obsidian";
@@ -72,7 +73,10 @@ describe("measure layer", () => {
 
   it("draws the route in its own pane above the features", () => {
     const { map } = setup();
-    expect(map.panes.mythicalMeasure?.style).toEqual({ zIndex: "650", pointerEvents: "none" });
+    expect(map.panes.mythicalMeasure).toBeDefined();
+    // Leaflet names the element `leaflet-<name>-pane`; styles.css puts it above the features and lets clicks through.
+    const css = readFileSync("styles.css", "utf8");
+    expect(css).toMatch(/\.leaflet-mythicalMeasure-pane \{\s*z-index: 650;\s*pointer-events: none;/);
   });
 
   it("shows the last segment and the total in the map's unit", () => {

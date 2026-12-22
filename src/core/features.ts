@@ -210,7 +210,7 @@ function rankFor(siblings: Feature[], placement: Placement): { ok: true; rank: s
 }
 
 function withParent(feature: Feature, parentId: string | null, rank: string): Feature {
-  const next = { ...feature, rank } as Feature;
+  const next = { ...feature, rank };
   if (parentId === null) delete next.parentId;
   else next.parentId = parentId;
   return next;
@@ -229,7 +229,7 @@ export function insert(map: MapDocument, feature: NewFeature, placement: Placeme
   if (!rank.ok) return rank;
   const taken = new Set(map.features.map((f) => f.id));
   const id = feature.id !== undefined && feature.id !== "" && !taken.has(feature.id) ? feature.id : newId(taken);
-  const created = withParent({ ...feature, id, rank: rank.rank } as Feature, parentId, rank.rank);
+  const created = withParent({ ...feature, id, rank: rank.rank }, parentId, rank.rank);
   return { ok: true, map: { ...map, features: [...map.features, created] }, id };
 }
 

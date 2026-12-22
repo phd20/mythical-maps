@@ -55,7 +55,7 @@ export function normalizeStyle(style: PinStyle | undefined): PinStyle | undefine
   if (!style) return undefined;
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(style)) if (value !== undefined) out[key] = value;
-  return Object.keys(out).length > 0 ? (out as PinStyle) : undefined;
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** A trimmed, validated preset (no undefined keys), or an error message naming the field. */

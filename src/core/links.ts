@@ -87,7 +87,7 @@ export interface RenameContext {
   /** What each pin resolved to before the rename, by feature id (from the vault index). */
   previouslyResolved: Record<string, string | null>;
   /** Shortest linktext for `newPath` as seen from `mapPath` (Obsidian's `fileToLinktext`). */
-  linktextFor(newPath: string, mapPath: string): string;
+  linktextFor: (newPath: string, mapPath: string) => string;
   /** Resolver for the vault state after the rename. */
   resolveNow: LinkResolver;
 }

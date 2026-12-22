@@ -123,12 +123,18 @@ export function fieldsFor(type: FeatureType): FieldSpec[] {
   }
 }
 
+/** A stored field value as form text; "" when unset. Field values are text or numbers. */
+export function fieldText(value: unknown): string {
+  if (typeof value === "string") return value;
+  return typeof value === "number" ? String(value) : "";
+}
+
 /** The field's stored value as form text (booleans as booleans); "" when unset. */
 export function fieldValue(feature: Feature, spec: FieldSpec): RawValue {
-  const source = (spec.scope === "style" ? feature.style : feature) as Record<string, unknown> | undefined;
+  const source: Record<string, unknown> | undefined = spec.scope === "style" ? feature.style : feature;
   const value = source?.[spec.key];
   if (spec.kind === "boolean") return value === true;
-  return value === undefined ? "" : String(value);
+  return fieldText(value);
 }
 
 /**
@@ -286,10 +292,10 @@ export function presetPatch(value: string): FeaturePatch {
 export function inheritedStyleValue(map: MapDocument | null, feature: Feature, key: string): string {
   if (feature.type === "pin" && feature.preset !== undefined) {
     const style = (map?.pinPresets ?? []).find((p) => p.id === feature.preset)?.style as Record<string, unknown> | undefined;
-    if (style?.[key] !== undefined) return String(style[key]);
+    if (style?.[key] !== undefined) return fieldText(style[key]);
   }
   const value = (DEFAULT_STYLES[feature.type] as Record<string, unknown>)[key];
-  return value === undefined ? "" : String(value);
+  return fieldText(value);
 }
 
 export const PRESET_LOCKED_REASON = "The map is locked. Unlock it to change a pin's preset.";
