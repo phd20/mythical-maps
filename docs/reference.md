@@ -171,7 +171,7 @@ If preparing an image fails, it is shown as an ordinary image.
 ## Known limits
 
 - **No tiling.** The whole image is held in memory (see [Map images](#map-images)). Images up to about 8k pixels are the target; larger ones have been tested little or not at all. Screens without Retina resolution have not been checked for zoomed-out image quality.
-- **Mobile is untested.** The manifest allows mobile (`isDesktopOnly: false`) but nothing is verified there; touch drawing and editing are best effort.
+- **Desktop only.** The manifest sets `isDesktopOnly: true`, so Obsidian does not offer the plugin on mobile.
 - **Pop-out windows.** Pan, zoom and dragging work through a Leaflet shim. Geoman's optional keyboard shortcuts (Esc, Enter) do not work in pop-outs: finish a shape by clicking its first or last vertex, and switch mode to cancel.
 - **Icons are Lucide, not FontAwesome.** `iconGlyph` stores a Lucide icon name from Obsidian's bundled set; an unknown name falls back to a dot. LegendKeeper's FontAwesome names will not match.
 - **One base image per map.** No overlays, fog of war, grids or free drawing.
