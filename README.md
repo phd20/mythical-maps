@@ -3,7 +3,7 @@
 Interactive tabletop RPG maps inside [Obsidian](https://obsidian.md). Drop pins, labels, regions and paths on a map image, link pins to your notes, and open city maps from a world map.
 
 > [!IMPORTANT]
-> Be advised, this plugin was developed using **Claude Code** as one of the development tools.
+> Be advised, this plugin was developed using **Claude Code** as one of the software delivery tools.
 
 ## Why
 
@@ -18,13 +18,13 @@ Interactive tabletop RPG maps inside [Obsidian](https://obsidian.md). Drop pins,
 
 ## Install
 
-Mythical Maps is not in Obsidian's community plugin directory, so install it by hand:
+1. In Obsidian, open **Settings → Community plugins**. If Restricted mode is on, turn it off.
+2. Choose **Browse** and search for **Mythical Maps**.
+3. Choose **Install**, then **Enable**.
 
-1. Open the [latest release](https://github.com/PhD20/mythical-maps/releases) and download `main.js`, `manifest.json` and `styles.css`.
-2. In your vault folder, create `.obsidian/plugins/mythical-maps/` and put the three files in it. `.obsidian` is a hidden folder (on macOS, press Cmd+Shift+. in Finder to show it).
-3. In Obsidian, open **Settings → Community plugins**. Turn off Restricted mode if it is on, refresh the list, and enable **Mythical Maps**.
+You can also start from the [plugin's directory page](https://community.obsidian.md/plugins/mythical-maps): choose **Add to Obsidian**.
 
-To update, replace the three files and reload Obsidian.
+To update, open **Settings → Community plugins** and choose **Check for updates**.
 
 ## Make your first map
 
