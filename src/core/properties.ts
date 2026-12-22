@@ -291,7 +291,7 @@ export function presetPatch(value: string): FeaturePatch {
  */
 export function inheritedStyleValue(map: MapDocument | null, feature: Feature, key: string): string {
   if (feature.type === "pin" && feature.preset !== undefined) {
-    const style = (map?.pinPresets ?? []).find((p) => p.id === feature.preset)?.style as Record<string, unknown> | undefined;
+    const style: Record<string, unknown> | undefined = map?.pinPresets?.find((p) => p.id === feature.preset)?.style;
     if (style?.[key] !== undefined) return fieldText(style[key]);
   }
   const value = (DEFAULT_STYLES[feature.type] as Record<string, unknown>)[key];
