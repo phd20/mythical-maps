@@ -17,9 +17,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    # Only this job needs to write to the repository (to create the release).
+    # Only this job needs to write: the release itself, and the signed attestation of its files.
     permissions:
       contents: write
+      id-token: write
+      attestations: write
 
     steps:
       # fetch-depth 0 so the tag's commit can be checked against main below.
@@ -63,6 +65,15 @@ jobs:
 
       - name: Full check (typecheck, lint, test, build)
         run: npm run check
+
+      # Signed proof that these files came from this workflow (recommended for the Obsidian directory).
+      - name: Attest the release files
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
 
       - name: Create draft release
         env:
